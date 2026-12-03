@@ -641,7 +641,9 @@ export function renderOccupationsList() {
   const search = ($('occ-search').value || '');
   const list = $('occupations-list');
   const filtered = R.searchOccupations(search, swState.era);
-  const total = R.allOccupations().filter((o) => R.occupationAvailable(o, swState.era)).length;
+  const available = R.allOccupations().filter((o) => R.occupationAvailable(o, swState.era));
+  const total = available.length;
+  const houseTotal = available.filter((o) => o.house).length;
   const A = numAttrs();
 
   const cards = filtered.map((o) => {
@@ -677,7 +679,7 @@ export function renderOccupationsList() {
   const cur = currentOcc();
   const currentBanner = cur ? `<div class="occupation-current" role="status">Ocupação atual: <strong>${esc(cur.name)}</strong>
       <button type="button" class="btn-small" onclick="goToStep(3)">Continuar para as perícias</button></div>` : '';
-  list.innerHTML = currentBanner + `<p class="sw-hint" role="status">${filtered.length === total ? `${total} ocupações do Guia do Investigador.` : `${filtered.length} de ${total} ocupações.`}</p>` +
+  list.innerHTML = currentBanner + `<p class="sw-hint" role="status">${filtered.length === total ? `${total} ocupações${houseTotal ? ` (${total - houseTotal} do Guia do Investigador e ${houseTotal} extras da casa)` : ' do Guia do Investigador'}.` : `${filtered.length} de ${total} ocupações.`}</p>` +
     (cards || `<p class="sv-empty">${search ? 'Nenhuma ocupação com esse nome. Tente outra palavra ou apague a busca.' : 'Não há ocupações para esta ambientação.'}</p>`);
 }
 
