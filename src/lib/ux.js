@@ -170,6 +170,8 @@ function watchOverlay(el) {
 function trapFocus(e) {
   const top = topOverlay();
   if (!top || e.key !== 'Tab') return;
+  // O rolador de dados é um painel solto (não-modal): quem está dentro dele navega com Tab sem ser puxado para a janela de trás
+  if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#dice-root')) return;
   const items = visibleFocusables(top);
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1];
@@ -223,6 +225,9 @@ function handleEscape(e) {
   // 2) janela aberta mais por cima
   const top = topOverlay();
   if (top) { OVERLAYS[top.id](); e.preventDefault(); return; }
+  // 2b) rolador de dados aberto
+  const dice = document.getElementById('dice-tray');
+  if (dice && !dice.hidden && typeof window.closeDiceTray === 'function') { window.closeDiceTray(); e.preventDefault(); return; }
   // 3) busca com texto: limpa
   const active = document.activeElement;
   if (active && active.matches && active.matches('.search-field input')) {
@@ -264,6 +269,11 @@ function onKeydown(e) {
   if (!appVisible()) return;
 
   const top = topOverlay();
+
+  // "d": abre ou fecha o rolador de dados (também com a ficha aberta, onde ele é mais útil)
+  if (key.toLowerCase() === 'd' && (!top || top.id === 'sheet-viewer-overlay') && typeof window.toggleDiceTray === 'function') {
+    e.preventDefault(); window.toggleDiceTray(); return;
+  }
 
   // Setas: etapas da ficha
   if (top && top.id === 'sheet-wizard-overlay' && (key === 'ArrowRight' || key === 'ArrowLeft')) {

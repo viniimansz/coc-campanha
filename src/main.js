@@ -20,10 +20,11 @@ import * as Players from './players/players.js';
 import * as Profile from './profile/profile.js';
 import * as Notes from './notes/notes.js';
 import * as Guardian from './guardian/guardian.js';
+import * as DiceTray from './dice/diceTray.js';
 
 const modules = [
   Utils, UX, App, Auth, Nav, Campaigns, Characters,
-  SheetWizard, SheetViewer, Players, Profile, Notes, Guardian,
+  SheetWizard, SheetViewer, Players, Profile, Notes, Guardian, DiceTray,
 ];
 
 for (const mod of modules) {
@@ -36,3 +37,4 @@ import './tutorial/tutorial.js';
 
 // Boot da aplicação (equivalente ao init() solto no fim do <script> original)
 App.init();
+DiceTray.initDiceTray();

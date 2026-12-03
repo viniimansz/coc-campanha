@@ -17,7 +17,9 @@ Site para a campanha de *Chamado de Cthulhu* (RPG de mesa) que eu mestro com meu
   - **Nível de Crédito**: perícia que começa em 0 e só recebe pontos de ocupação, dentro da faixa da ocupação. A tela mostra o padrão de vida, o dinheiro em mãos, o patrimônio e o gasto por dia (Tabela II do Livro do Guardião, 1920 ou era moderna), e o campo Dinheiro dos antecedentes já vem preenchido
   - perícias com nomes do livro e especializações (Arte/Ofício, Ciência, Língua, Lutar, Armas de Fogo, Pilotar, Sobrevivência), com limite dos pontos de ocupação e pessoais conferido a cada clique
   - catálogo com as **104 armas da Tabela XVII**, que preenche dano, alcance, disparos, defeito e os valores Regular/Difícil/Extremo pela perícia do investigador
-- **Visualização da ficha** no estilo do livro, com rolagem de testes de perícia
+- **Visualização da ficha** no estilo do livro, com rolagem de testes de perícia (sucesso crítico, extremo, difícil, regular, fracasso e falha crítica pelas regras do livro: 01 sempre crítico; 100 sempre falha crítica, e de 96 a 100 quando a perícia está abaixo de 50)
+- **Rolador de dados**: botão redondo no canto inferior direito (ou a tecla `d`) com d4, d6, d8, d10, d12, d20 e d100, quantidade de dados (1 a 20), bônus somado ao total e as últimas rolagens. Fica por cima da ficha aberta e não grava nada
+- **Dados honestos**: todo sorteio (atributos, Sorte, melhorias de EDU, testes de perícia e o rolador) passa por `src/lib/dice.js`, que usa o gerador criptográfico do navegador e descarta as sobras da divisão para não favorecer nenhuma face
 - **Campanhas** com capa, lista de investigadores e notas de sessão
 - **Painel do Guardião**: criar e editar campanhas, mover personagens entre campanhas e abrir as fichas de todos, tanto o PDF quanto a **ficha digital**. O Guardião também tem o botão "Abrir ficha" na lista de investigadores de cada campanha e no perfil de cada jogador. Na ficha de outro jogador ele marca perícias e ajusta PV, Sanidade, PM e Sorte, mas só quem joga com o investigador edita a ficha em si
 - **Fichas feitas antes das regras novas** são convertidas ao abrir. O que não couber nos totais atuais é devolvido (com aviso) para ser distribuído de novo, e os pontos nunca ficam negativos
@@ -40,6 +42,7 @@ Atalhos de teclado (a tecla `?` abre a Ajuda):
 | Tecla | O que faz |
 |---|---|
 | `/` | vai para o campo de busca |
+| `d` | abre ou fecha o rolador de dados |
 | `g` e depois `i`, `c`, `j` ou `p` | Investigadores, Campanhas, Jogadores, Perfil |
 | `Esc` | fecha a janela aberta ou limpa a busca |
 | `Ctrl` + `S` | salva o investigador ou o perfil aberto |
@@ -61,7 +64,8 @@ index.html                 todas as telas (login, app, modais)
 src/
   main.js                  entrada: importa os módulos e expõe as funções no window
   app.js                   inicialização, sessão e setup obrigatório de perfil
-  lib/                     cliente Supabase, estado compartilhado, utilitários (esc, safeUrl, mensagens de erro) e ux.js (atalhos, foco, confirmações, busca)
+  lib/                     cliente Supabase, estado compartilhado, utilitários (esc, safeUrl, mensagens de erro), ux.js (atalhos, foco, confirmações, busca) e dice.js (sorteio dos dados)
+  dice/                    rolador de dados flutuante (a marcação fica em `#dice-root`, no index.html)
   auth/                    login, cadastro e recuperação de senha
   characters/              CRUD de investigadores, avatar e PDF
   sheet/                   ficha guiada (wizard) e visualização

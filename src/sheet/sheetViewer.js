@@ -4,7 +4,7 @@ import { confirmDialog } from '../lib/ux.js';
 import { store } from '../lib/store.js';
 import { sheetStore } from './sheetStore.js';
 import { openSheetWizard } from './sheetWizard.js';
-import { findOccupation } from './coc7e.js';
+import { findOccupation, rollD100, skillTestOutcome } from './coc7e.js';
 import { SIMPLE_SKILLS, skillDef, skillName, skillBaseValue } from './data/skills.js';
 
 // Quais investigadores já têm ficha digital (para mostrar "Abrir ficha" só onde ela existe)
@@ -387,20 +387,9 @@ export async function toggleSkillChecked(skillKeyValue) {
   }
 
 export function rollSkillTest(skillName, target) {
-    const roll = Math.floor(Math.random() * 100) + 1;
-    const half = Math.floor(target / 2);
-    const fifth = Math.floor(target / 5);
-
-    let resultLabel, resultClass;
-    if (roll === 1) { resultLabel = 'Sucesso Crítico'; resultClass = 'crit'; }
-    else if (target >= 50 && roll > 95) { resultLabel = 'Falha Crítica'; resultClass = 'fail'; }
-    else if (target < 50 && roll >= 96) { resultLabel = 'Falha Crítica'; resultClass = 'fail'; }
-    else if (roll <= fifth) { resultLabel = 'Sucesso Extremo'; resultClass = 'crit'; }
-    else if (roll <= half) { resultLabel = 'Sucesso Difícil'; resultClass = 'good'; }
-    else if (roll <= target) { resultLabel = 'Sucesso Regular'; resultClass = 'good'; }
-    else { resultLabel = 'Fracasso'; resultClass = 'fail'; }
-
-    showRollResult(skillName, roll, target, resultLabel, resultClass);
+    const roll = rollD100();
+    const result = skillTestOutcome(roll, target);
+    showRollResult(skillName, roll, target, result.label, result.cls);
   }
 
 export function showRollResult(skillName, roll, target, resultLabel, resultClass) {
