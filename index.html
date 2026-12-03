@@ -503,17 +503,19 @@
 
     <!-- ETAPA 1: ATRIBUTOS -->
     <div class="sw-panel active" id="sw-panel-1">
-      <p class="sw-intro">Defina seus 8 atributos. Você pode rolar os dados aqui (3d6×5, ou 2d6+6×5 para TAM, INT e EDU) e escolher onde colocar cada resultado, ou digitar valores que já rolou fora do site.</p>
+      <p class="sw-intro">Informe a idade e os 8 atributos. O assistente aplica os ajustes de idade, rola a Sorte e calcula Vida, Magia, Sanidade e Movimento sozinho. Se já rolou os dados fora do site, é só digitar os valores.</p>
 
-      <div class="sw-roll-controls">
-        <button class="btn-small primary-small" onclick="rollAllAttributes()">🎲 Rolar atributos</button>
-        <button class="btn-small" onclick="clearRolledPool()">Limpar rolagens</button>
-      </div>
+      <div id="sw-basics"></div>
 
+      <div class="sw-roll-controls" id="sw-roll-controls"></div>
       <div id="sw-rolled-pool" class="sw-rolled-pool"></div>
 
       <div class="sw-attr-grid" id="sw-attr-grid"></div>
 
+      <div id="sw-age-panel"></div>
+      <div id="sw-luck-panel"></div>
+
+      <div class="sw-skills-section-title">Resultado</div>
       <div class="sw-derived-preview" id="sw-derived-preview"></div>
 
       <div class="form-actions end">
@@ -523,10 +525,10 @@
 
     <!-- ETAPA 2: OCUPAÇÃO -->
     <div class="sw-panel" id="sw-panel-2">
-      <p class="sw-intro">Escolha a ocupação do seu investigador. Ela define quais perícias você pode treinar e quantos pontos tem para isso.</p>
+      <p class="sw-intro">Escolha a ocupação do seu investigador (lista completa do Guia do Investigador). Ela define as 8 perícias treinadas, a faixa de Nível de Crédito e quantos pontos você terá. Ao escolher, você segue direto para as perícias.</p>
       <label class="visually-hidden" for="occ-search">Buscar ocupação</label>
       <div class="search-field" role="search" style="max-width:none">
-        <input type="text" id="occ-search" placeholder="Buscar ocupação" autocomplete="off" inputmode="search" oninput="renderOccupationsList()" />
+        <input type="text" id="occ-search" placeholder="Buscar ocupação (ex.: médico, detetive, soldado)" autocomplete="off" inputmode="search" oninput="renderOccupationsList()" />
         <kbd aria-hidden="true">/</kbd>
       </div>
       <div id="occupations-list" class="occupations-list"></div>
@@ -537,27 +539,31 @@
 
     <!-- ETAPA 3: PERÍCIAS -->
     <div class="sw-panel" id="sw-panel-3">
-      <p class="sw-intro">Distribua seus pontos de perícia. Os pontos de <strong>Ocupação</strong> só valem nas 8 perícias sugeridas. Os pontos <strong>Pessoais</strong> (INT×2) valem em qualquer perícia.</p>
+      <p class="sw-intro">Você tem dois conjuntos de pontos. Os <strong>pontos de ocupação</strong> vão só nas perícias da ocupação e no Nível de Crédito. Os <strong>pontos pessoais</strong> (Inteligência × 2) valem em qualquer perícia. Pontos que sobrarem se perdem. Digite o valor final de uma perícia ou use − e + (5 em 5).</p>
 
-      <div class="sw-points-bar" role="status" aria-live="polite">
-        <div class="sw-points-pill" id="sw-occ-points-pill">Ocupação: restam <span id="sw-occ-remaining">0</span> de <span id="sw-occ-total">0</span></div>
-        <div class="sw-points-pill" id="sw-pers-points-pill">Pessoais: restam <span id="sw-pers-remaining">0</span> de <span id="sw-pers-total">0</span></div>
-      </div>
+      <div class="sw-points-bar" role="status" aria-live="polite" id="sw-points-bar"></div>
+      <div id="sw-occ-head"></div>
+
+      <div class="sw-skills-section-title">Nível de Crédito</div>
+      <div id="sw-credit-card"></div>
 
       <div class="sw-skills-section-title">Perícias da ocupação</div>
-      <div id="sw-occupation-skills" class="sw-skills-grid"></div>
+      <div id="sw-occupation-skills" class="sw-skills-grid sw-skills-grid-occ"></div>
 
-      <div class="sw-skills-section-title">Demais perícias</div>
+      <div class="sw-skills-section-title">Pontos pessoais — qualquer perícia</div>
       <label class="visually-hidden" for="skill-search">Buscar perícia</label>
       <div class="search-field" role="search" style="max-width:none">
         <input type="text" id="skill-search" placeholder="Buscar perícia" autocomplete="off" inputmode="search" oninput="renderAllSkills()" />
         <kbd aria-hidden="true">/</kbd>
       </div>
       <div id="sw-all-skills" class="sw-skills-grid"></div>
+      <div id="sw-add-spec"></div>
 
-      <div class="sw-skills-section-title">Perícias personalizadas <span class="optional" style="font-weight:400;color:var(--text-secondary);font-size:0.9375rem;">(idiomas, ciências, ofícios — usam pontos pessoais)</span></div>
-      <div id="sw-custom-skills" class="sw-custom-skills-list"></div>
-      <button class="btn-small" onclick="addCustomSkillRow()">+ Adicionar perícia personalizada</button>
+      <details class="sw-details">
+        <summary>Perícia que não está na lista (só com aprovação do Guardião)</summary>
+        <div id="sw-custom-skills" class="sw-custom-skills-list"></div>
+        <button class="btn-small" onclick="addCustomSkillRow()">+ Adicionar perícia personalizada</button>
+      </details>
 
       <div class="form-actions">
         <button class="btn-back" onclick="goToStep(2)" aria-keyshortcuts="ArrowLeft">← Voltar</button>
@@ -567,10 +573,21 @@
 
     <!-- ETAPA 4: COMBATE -->
     <div class="sw-panel" id="sw-panel-4">
-      <p class="sw-intro" id="sw-weapons-calc-hint">Armas e equipamento de combate. Digite o valor Regular; os valores Difícil e Extremo são calculados sozinhos.</p>
+      <p class="sw-intro" id="sw-weapons-calc-hint">Escolha armas da lista do livro: o valor de ataque vem da perícia do investigador, e Difícil e Extremo são calculados sozinhos. Todos os campos podem ser editados.</p>
 
+      <div class="sw-unarmed" id="sw-unarmed" role="status"></div>
+
+      <div class="sw-skills-section-title">Armas do livro</div>
+      <label class="visually-hidden" for="weapon-search">Buscar arma</label>
+      <div class="search-field" role="search" style="max-width:none">
+        <input type="text" id="weapon-search" placeholder="Buscar arma (ex.: revólver, faca, rifle)" autocomplete="off" inputmode="search" oninput="renderWeaponCatalog()" />
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <div id="sw-weapon-catalog" class="sw-weapon-catalog"></div>
+
+      <div class="sw-skills-section-title">Armas do investigador</div>
       <div id="sw-weapons-list" class="sw-weapons-list"></div>
-      <button class="btn-small" onclick="addWeaponRow()">+ Adicionar arma</button>
+      <button class="btn-small" onclick="addWeaponRow()">+ Criar arma do zero</button>
 
       <div class="form-actions">
         <button class="btn-back" onclick="goToStep(3)" aria-keyshortcuts="ArrowLeft">← Voltar</button>
@@ -580,7 +597,7 @@
 
     <!-- ETAPA 5: ANTECEDENTES -->
     <div class="sw-panel" id="sw-panel-5">
-      <p class="sw-intro">Os toques finais que dão vida ao seu investigador. Todos os campos são opcionais.</p>
+      <p class="sw-intro">Os toques finais que dão vida ao seu investigador. O dinheiro já vem calculado pelo Nível de Crédito. Todos os campos são opcionais.</p>
 
       <div class="sw-ante-grid">
         <div class="form-group"><label class="form-label" for="ante-descricao">Descrição pessoal</label><textarea id="ante-descricao" class="form-input"></textarea></div>
@@ -597,11 +614,12 @@
 
       <div class="sw-skills-section-title">Equipamento e dinheiro</div>
       <div class="form-group"><label class="form-label" for="sw-equipment">Equipamento e pertences</label><textarea id="sw-equipment" class="form-input" placeholder="Itens, armas, objetos pessoais" style="min-height:96px;"></textarea></div>
+      <p class="sw-hint" id="sw-money-note" role="status"></p>
       <div class="sw-ante-grid">
-        <div class="form-group"><label class="form-label" for="ante-nivel-gastos">Nível de gastos</label><input type="text" id="ante-nivel-gastos" class="form-input" /></div>
-        <div class="form-group"><label class="form-label" for="ante-dinheiro">Dinheiro</label><input type="text" id="ante-dinheiro" class="form-input" /></div>
-        <div class="form-group"><label class="form-label" for="ante-patrimonio">Patrimônio</label><input type="text" id="ante-patrimonio" class="form-input" /></div>
-        <div class="form-group"><label class="form-label" for="ante-credito">Nível de crédito</label><input type="number" id="ante-credito" class="form-input" inputmode="numeric" min="0" max="99" /></div>
+        <div class="form-group"><label class="form-label" for="ante-nivel-gastos">Nível de gastos (por dia)</label><input type="text" id="ante-nivel-gastos" class="form-input" oninput="markMoneyEdited()" /></div>
+        <div class="form-group"><label class="form-label" for="ante-dinheiro">Dinheiro em mãos</label><input type="text" id="ante-dinheiro" class="form-input" oninput="markMoneyEdited()" /></div>
+        <div class="form-group"><label class="form-label" for="ante-patrimonio">Patrimônio</label><input type="text" id="ante-patrimonio" class="form-input" oninput="markMoneyEdited()" /></div>
+        <div class="form-group"><label class="form-label" for="ante-credito">Nível de Crédito</label><input type="number" id="ante-credito" class="form-input" readonly aria-describedby="sw-credit-note" /><small class="sw-hint" id="sw-credit-note">Definido na etapa 3 (Perícias).</small></div>
       </div>
 
       <div class="sw-skills-section-title">Histórico</div>
@@ -615,7 +633,6 @@
     </div>
   </div>
 </div>
-
 <!-- VISUALIZAÇÃO DA FICHA -->
 <div class="sheet-viewer-overlay" id="sheet-viewer-overlay" role="dialog" aria-modal="true" aria-label="Ficha do investigador">
   <div class="sheet-viewer-box">

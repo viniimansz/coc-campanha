@@ -10,7 +10,13 @@ Site para a campanha de *Chamado de Cthulhu* (RPG de mesa) que eu mestro com meu
 
 - **Contas de jogador** com perfil (nome, apelido, bio, avatar e capa) e recuperação de senha por email
 - **Investigadores**: até 10 por jogador, com avatar e ficha em PDF
-- **Ficha guiada em 5 passos** (atributos, ocupação, perícias, armas e antecedentes), com cálculo automático de PV, PM, Sanidade, Movimento e Bônus de Dano
+- **Ficha guiada em 5 passos** (atributos, ocupação, perícias, combate e antecedentes) que segue as regras de criação da 7ª edição e calcula quase tudo sozinha:
+  - rolagem dos atributos (3d6×5 e 2d6+6×5), tiro rápido ou compra de 460 pontos, e **ajustes de idade** automáticos (pontos tirados de FOR/CON/DES, Aparência, Movimento e melhorias de Educação rolando os dados)
+  - **Sorte** com rolagem própria (duas vezes de 15 a 19 anos), PV, PM, Sanidade, Movimento, Bônus de Dano, Corpo e Esquivar
+  - as **114 ocupações do Guia do Investigador** (busca por nome, filtro pela ambientação), com as perícias de cada uma, a fórmula de pontos de ocupação e a faixa de Nível de Crédito
+  - **Nível de Crédito**: perícia que começa em 0 e só recebe pontos de ocupação, dentro da faixa da ocupação. A tela mostra o padrão de vida, o dinheiro em mãos, o patrimônio e o gasto por dia (Tabela II do Livro do Guardião, 1920 ou era moderna), e o campo Dinheiro dos antecedentes já vem preenchido
+  - perícias com nomes do livro e especializações (Arte/Ofício, Ciência, Língua, Lutar, Armas de Fogo, Pilotar, Sobrevivência), com limite dos pontos de ocupação e pessoais conferido a cada clique
+  - catálogo com as **104 armas da Tabela XVII**, que preenche dano, alcance, disparos, defeito e os valores Regular/Difícil/Extremo pela perícia do investigador
 - **Visualização da ficha** no estilo do livro, com rolagem de testes de perícia
 - **Campanhas** com capa, lista de investigadores e notas de sessão
 - **Painel do Guardião**: criar e editar campanhas, mover personagens entre campanhas e abrir as fichas de todos
@@ -58,6 +64,8 @@ src/
   auth/                    login, cadastro e recuperação de senha
   characters/              CRUD de investigadores, avatar e PDF
   sheet/                   ficha guiada (wizard) e visualização
+    coc7e.js               regras de Chamado de Cthulhu 7ª ed. como funções puras (idade, derivados, pontos, Crédito, dinheiro)
+    data/                  perícias, ocupações e armas conforme o Guia do Investigador e o Livro do Guardião
   campaigns/  notes/       campanhas, elenco e notas de sessão
   players/  profile/       perfis públicos e o próprio perfil
   guardian/                painel do mestre
@@ -81,6 +89,9 @@ O esquema completo está em `supabase/migrations/`:
 
 - `0001_esquema_inicial.sql`: tabelas, chaves, gatilhos, regras de acesso e o bucket `characters`
 - `0002_seguranca.sql`: fecha brechas de permissão (upload de arquivos por qualquer pessoa, criação de notas sem ser o Guardião e leitura dos dados sem login)
+- `0003_ocupacoes_guia.sql`: tira a trava que só deixava a ficha usar as 22 ocupações antigas. Rode no **SQL Editor** do Supabase. Sem ela o site funciona, mas a ficha é salva sem o vínculo com a ocupação (o nome fica guardado dentro da própria ficha)
+
+As regras da ficha (ocupações, perícias, armas, fórmulas) ficam no código, em `src/sheet/`, e não nas tabelas `occupations_reference` e `skills_reference`, que o site não lê mais. Para corrigir um valor, edite `src/sheet/data/*.js`.
 
 ## Próximos passos
 
