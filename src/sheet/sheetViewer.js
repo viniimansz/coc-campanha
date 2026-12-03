@@ -187,8 +187,10 @@ export function renderViewerPage1(char, sheet) {
 export function renderVitalTrack(prefix, current, max) {
     const key = prefix === 'san' ? 'sanidade' : (prefix === 'pv' ? 'pv' : 'pm');
     const label = prefix === 'san' ? 'sanidade' : (prefix === 'pv' ? 'pontos de vida' : 'pontos de magia');
-    current = current ?? max ?? 0;
-    max = max || 0;
+    // Valores vêm do banco: números inteiros, mas sem limite lá. Um 2 bilhões gravado de propósito
+    // faria o laço abaixo travar o navegador de quem abrisse a ficha, então o desenho para em 200.
+    current = Number.isFinite(Number(current ?? max)) ? Number(current ?? max ?? 0) : 0;
+    max = Number.isFinite(Number(max)) ? Math.min(Math.max(Math.trunc(Number(max)), 0), 200) : 0;
     const track = document.getElementById('sv-' + prefix + '-track');
     let cells = '';
     for (let i = 1; i <= max; i++) {
