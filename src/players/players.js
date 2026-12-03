@@ -1,5 +1,7 @@
 import { sb } from '../lib/supabaseClient.js';
+import { store } from '../lib/store.js';
 import { defaultAvatarSvg, esc, safeUrl, jsArg, friendlyError, emptyState } from '../lib/utils.js';
+import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
 
 export async function loadPlayersGrid() {
     const grid = document.getElementById('players-grid');
@@ -37,7 +39,9 @@ export async function openPublicProfile(userId) {
     const { data } = await sb.from('profiles').select('*').eq('user_id', userId).maybeSingle();
     const p = data || {};
 
-    const { data: chars } = await sb.from('characters').select('name, occupation, avatar_url, campaign_id').eq('user_id', userId);
+    const { data: chars } = await sb.from('characters').select('id, name, occupation, avatar_url, campaign_id').eq('user_id', userId);
+    // O Guardião vê, em cada investigador do perfil, o botão que abre a ficha digital direto
+    const withSheet = store.isGuardian ? await fetchCharIdsWithSheet((chars || []).map(c => c.id)) : new Set();
 
     document.getElementById('modal-player-name').textContent = '';
     document.querySelector('#player-modal .modal').classList.add('modal--profile');
@@ -60,6 +64,9 @@ export async function openPublicProfile(userId) {
                 <div class="roster-card-name">${esc(c.name || '(sem nome)')}</div>
                 <div class="roster-card-occupation">${esc(c.occupation || '—')}</div>
               </div>
+              ${store.isGuardian ? `<div class="roster-card-actions">${withSheet.has(c.id)
+                ? `<button type="button" class="btn-small primary-small" onclick="openSheetViewer(${jsArg(c.id)})" aria-label="Abrir a ficha de ${esc(c.name || 'este investigador')}">Abrir ficha</button>`
+                : '<span class="guardian-nosheet">Sem ficha digital</span>'}</div>` : ''}
             </div>
           `).join('')}
         </div>
