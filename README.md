@@ -120,9 +120,28 @@ As regras da ficha (ocupações, perícias, armas, fórmulas) ficam no código, 
 2. Authentication > Sign In / Providers: deixe **Confirm email** ligado. Quando todos os jogadores já tiverem conta, desligue **Allow new users to sign up**: sem cadastro aberto, ninguém de fora cria conta nem gasta cota
 3. Authentication > URL Configuration: Site URL e Redirect URLs só com `https://coc-campanha.vercel.app`
 4. Authentication > Attack Protection: ligue o CAPTCHA (Turnstile ou hCaptcha) se o cadastro ficar aberto. Exige também mandar o token no `signUp`/`signInWithPassword`; ainda não está implementado
-5. Authentication > Emails > SMTP: configure um SMTP próprio. O e-mail embutido do Supabase manda pouquíssimas mensagens por hora
+5. Authentication > Emails > SMTP: configure um SMTP próprio (passo a passo grátis logo abaixo). **Sem isso, jogador novo não recebe o e-mail de confirmação nem o link de nova senha:** o remetente embutido do Supabase só escreve para membros da organização do projeto e manda no máximo 2 mensagens por hora
 6. Advisors > Security Advisor: rode e confira que não há tabela sem RLS
 7. No e-mail do Guardião (a conta de Gmail que dá acesso ao painel), ative a verificação em duas etapas: quem entrar nessa conta edita qualquer ficha
+
+### E-mails de cadastro e de senha, de graça, com Gmail
+
+O cadastro e o "Esqueci minha senha" dependem de e-mail. Um Gmail comum manda até uns 500 por dia, de sobra para a mesa.
+
+1. Escolha o Gmail que vai mandar (de preferência uma conta só da campanha) e ative a verificação em duas etapas nele
+2. Em `myaccount.google.com/apppasswords`, crie uma senha de aplicativo chamada "Supabase" e copie os 16 caracteres
+3. No Supabase, Authentication > Emails > SMTP Settings, ative **Enable custom SMTP** e preencha:
+   - Sender email: o Gmail escolhido
+   - Sender name: O Arquivo de Londres
+   - Host: `smtp.gmail.com`
+   - Port: `465`
+   - Username: o mesmo Gmail
+   - Password: a senha de aplicativo (não a senha normal do Gmail)
+4. Salve. Em Authentication > Rate Limits, o limite de e-mails sobe para 30 por hora, o que basta
+5. Teste: peça "Esqueci minha senha" com um e-mail que **não** seja da organização do Supabase e confira se a mensagem chegou (olhe o spam)
+6. Só então ligue **Allow new users to sign up** em Authentication > Sign In / Providers. Mantenha **Confirm email** ligado: o Guardião é reconhecido pelo e-mail, e ele precisa estar confirmado
+
+Quem tentar criar conta com o cadastro desligado vê "Os cadastros estão fechados no momento".
 
 ## Próximos passos
 

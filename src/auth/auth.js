@@ -39,6 +39,11 @@ export function humanizeAuthError(msg, ctx) {
     if (m.includes('invalid login') || m.includes('invalid credentials')) return 'E-mail ou senha incorretos. Confira o que digitou. Se esqueceu a senha, clique em “Esqueci minha senha”.';
     if (m.includes('email not confirmed')) return 'Falta confirmar seu e-mail. Abra a mensagem que enviamos e clique no link. Olhe também a caixa de spam.';
     if (m.includes('already registered') || m.includes('user already')) return 'Já existe uma conta com esse e-mail. Use “Entrar” ou clique em “Esqueci minha senha”.';
+    // Cadastro desligado no Supabase (Authentication > Sign In / Providers > Allow new users to sign up).
+    if (m.includes('signups not allowed') || m.includes('signup is disabled') || m.includes('signups are disabled') || m.includes('signup disabled')) return 'Os cadastros estão fechados no momento. Peça ao Guardião para liberar e tente de novo.';
+    // Sem SMTP próprio, o Supabase só manda e-mail para membros da organização do projeto.
+    if (m.includes('not authorized')) return 'Não conseguimos enviar e-mail para esse endereço agora. Avise o Guardião para conferir o envio de e-mails do site.';
+    if (m.includes('error sending') || m.includes('sending confirmation') || m.includes('sending recovery') || m.includes('smtp')) return 'Não conseguimos enviar o e-mail agora. Espere alguns minutos e tente de novo. Se continuar, avise o Guardião.';
     if (m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
     if (m.includes('password')) return 'A senha não foi aceita. Use pelo menos 6 caracteres.';
     if (m.includes('network') || m.includes('fetch') || !navigator.onLine) return 'Não conseguimos falar com o servidor. Confira sua internet e tente de novo.';
@@ -168,7 +173,7 @@ export async function doRegister() {
       switchTab('login');
       document.getElementById('login-email').value = email;
       document.getElementById('login-password').value = '';
-      showSuccess('Conta criada!', 'Enviamos uma mensagem para ' + email + '. Clique no link dela para confirmar e depois entre aqui. Se não chegar, olhe o spam.');
+      showSuccess('Quase lá!', 'Enviamos uma mensagem para ' + email + '. Clique no link dela para confirmar e depois entre aqui. Se não chegar em alguns minutos, olhe o spam. Se você já tinha conta com esse e-mail, entre normalmente ou clique em “Esqueci minha senha”.');
       document.getElementById('login-password').focus();
     });
   }
