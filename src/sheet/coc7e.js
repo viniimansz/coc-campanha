@@ -1,5 +1,6 @@
 // Regras de criação de investigadores de Chamado de Cthulhu 7ª edição (Livro do Guardião, capítulo 3).
 // Só funções puras (sem tela, sem rede): o assistente de ficha usa tudo daqui.
+import { rollDie } from '../lib/dice.js';
 import { OCCUPATIONS } from './data/occupations.js';
 import { INTERPERSONAL, SIMPLE_SKILLS, allChoosableSkills, familySpecKeys, getFamily, skillDef, skillKey } from './data/skills.js';
 
@@ -13,12 +14,26 @@ export const half = (n) => Math.floor((n || 0) / 2);
 export const fifth = (n) => Math.floor((n || 0) / 5);
 
 // ---------- Dados ----------
-const d = (sides) => Math.floor(Math.random() * sides) + 1;
+// O sorteio em si fica em lib/dice.js (gerador criptográfico, sem viés)
+const d = rollDie;
 export const roll3d6x5 = () => (d(6) + d(6) + d(6)) * 5;
 export const roll2d6p6x5 = () => (d(6) + d(6) + 6) * 5;
 export const rollD100 = () => d(100);
 export const rollD10 = () => d(10);
 export function rollAttribute(key) { return ATTR_DICE[key] === '2d6+6' ? roll2d6p6x5() : roll3d6x5(); }
+
+// Resultado de um teste de perícia (Livro do Guardião):
+// 01 é sempre sucesso crítico; 100 é sempre falha crítica; com a perícia abaixo de 50, de 96 a 100 também é falha crítica.
+// Depois: até ⅕ do valor = extremo, até ½ = difícil, até o valor = regular; acima disso, fracasso.
+export function skillTestOutcome(roll, target) {
+  const t = Math.max(0, Math.floor(Number(target) || 0));
+  if (roll === 1) return { label: 'Sucesso Crítico', cls: 'crit' };
+  if (roll === 100 || (t < 50 && roll >= 96)) return { label: 'Falha Crítica', cls: 'fail' };
+  if (roll <= fifth(t)) return { label: 'Sucesso Extremo', cls: 'crit' };
+  if (roll <= half(t)) return { label: 'Sucesso Difícil', cls: 'good' };
+  if (roll <= t) return { label: 'Sucesso Regular', cls: 'good' };
+  return { label: 'Fracasso', cls: 'fail' };
+}
 
 // ---------- Idade ----------
 // deduct: pontos a tirar de FOR/CON/DES (ou FOR/TAM aos 15–19), divididos como o jogador quiser
