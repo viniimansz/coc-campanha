@@ -1,7 +1,7 @@
 import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
 import { MAX_CHARACTERS } from '../lib/supabaseClient.js';
-import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile } from '../lib/utils.js';
+import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile, safeFileExt } from '../lib/utils.js';
 import { confirmDialog, runBusy, setFieldError, clearFieldError, registerDirtyCheck } from '../lib/ux.js';
 
 let avatarFile = null;
@@ -206,7 +206,7 @@ export function handleFichaChange(event) {
     document.getElementById('ficha-name').textContent = file.name;
   }
 
-export function openFicha() { if (currentFichaUrl) window.open(currentFichaUrl, '_blank', 'noopener'); }
+export function openFicha() { const url = safeUrl(currentFichaUrl); if (url) window.open(url, '_blank', 'noopener'); }
 
 export async function saveCharacter() {
     if (!store.editingCharId && store.myCharacters.length >= MAX_CHARACTERS) {
@@ -228,7 +228,7 @@ export async function saveCharacter() {
       let avatarUrl = null, fichaUrl = null, fichaName = null;
 
       if (avatarFile) {
-        const ext = avatarFile.name.split('.').pop();
+        const ext = safeFileExt(avatarFile);
         const path = `${store.currentUser.id}/${charId}/avatar.${ext}`;
         const { error: upErr } = await sb.storage.from('characters').upload(path, avatarFile, { upsert: true });
         if (upErr) { showToast(friendlyError(upErr, 'enviar a foto'), 'error'); return; }
@@ -238,7 +238,7 @@ export async function saveCharacter() {
 
       if (fichaFile) {
         const path = `${store.currentUser.id}/${charId}/ficha.pdf`;
-        const { error: upErr } = await sb.storage.from('characters').upload(path, fichaFile, { upsert: true });
+        const { error: upErr } = await sb.storage.from('characters').upload(path, fichaFile, { upsert: true, contentType: 'application/pdf' });
         if (upErr) { showToast(friendlyError(upErr, 'enviar o PDF'), 'error'); return; }
         const { data: urlData } = sb.storage.from('characters').getPublicUrl(path);
         fichaUrl = urlData.publicUrl;
