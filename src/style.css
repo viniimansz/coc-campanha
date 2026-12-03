@@ -2936,6 +2936,28 @@ input.readonly-calc, .readonly-calc {
 .guardian-count { font-size: 1rem; font-weight: 500; color: var(--text-secondary); }
 .guardian-nosheet { font-size: 0.9375rem; color: var(--text-secondary); }
 
+/* Contas cadastradas (Painel do Guardião) */
+.account-list { display: grid; gap: 0.75rem; margin-bottom: 2rem; }
+.account-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: 0.9rem 1rem; background: var(--surface-1); border: 1px solid var(--border);
+}
+.account-main { flex: 1 1 260px; min-width: 0; }
+.account-name { font-weight: 700; font-size: 1rem; color: var(--text-primary); overflow-wrap: anywhere; }
+.account-email { margin-top: 0.1rem; font-size: 0.9375rem; color: var(--teal-light); overflow-wrap: anywhere; }
+.account-email-empty { color: var(--text-secondary); font-style: italic; }
+.account-meta { margin-top: 0.45rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; font-size: 0.9375rem; color: var(--text-secondary); }
+.account-badge {
+  display: inline-block; padding: 0.1rem 0.55rem; font-size: 0.875rem; font-weight: 600;
+  border: 1px solid var(--border); border-radius: 999px; color: var(--text-secondary);
+}
+.account-badge.ok { color: var(--teal-light); border-color: var(--teal); }
+.account-badge.pending { color: var(--danger-text); border-color: var(--danger-text); }
+.account-actions { flex: 0 0 auto; }
+@media (max-width: 560px) {
+  .account-actions, .account-actions .btn-small { width: 100%; }
+}
+
 /* Janela de dados do investigador (Guardião) */
 .detail-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.25rem; margin: 0; font-size: 1rem; }
 .detail-list dt { color: var(--text-secondary); font-weight: 600; }
