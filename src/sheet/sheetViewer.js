@@ -7,23 +7,69 @@ import { openSheetWizard } from './sheetWizard.js';
 import { findOccupation } from './coc7e.js';
 import { SIMPLE_SKILLS, skillDef, skillName, skillBaseValue } from './data/skills.js';
 
+// Quais investigadores já têm ficha digital (para mostrar "Abrir ficha" só onde ela existe)
+export async function fetchCharIdsWithSheet(charIds) {
+    const ids = [...new Set((charIds || []).filter(Boolean))];
+    if (!ids.length) return new Set();
+    const { data } = await sb.from('coc_sheets').select('character_id').in('character_id', ids);
+    return new Set((data || []).map(r => r.character_id));
+  }
+
+// Abre a ficha de qualquer investigador. Os investigadores de quem está logado abrem como sempre;
+// o Guardião também abre os dos jogadores (as regras do banco já deixam todo mundo logado ler as fichas).
 export async function openSheetViewer(charId) {
     sheetStore.svCurrentCharId = charId;
     sheetStore.swViewerReturnCharId = null;
 
-    const char = store.myCharacters.find(c => c.id === charId) || null;
-    const { data: sheet, error: sheetError } = await sb.from('coc_sheets').select('*').eq('character_id', charId).maybeSingle();
+    let char = store.myCharacters.find(c => c.id === charId) || null;
+    const isOwn = !!char;
+    const [sheetRes, charRes] = await Promise.all([
+      sb.from('coc_sheets').select('*').eq('character_id', charId).maybeSingle(),
+      isOwn ? Promise.resolve({ data: char }) : sb.from('characters').select('*').eq('id', charId).maybeSingle(),
+    ]);
+    const { data: sheet, error: sheetError } = sheetRes;
+    if (!isOwn) char = charRes.data || null;
     if (sheetError) { showToast(friendlyError(sheetError, 'abrir a ficha'), 'error'); return; }
-    if (!sheet) { showToast('Este investigador ainda não tem ficha digital. Use “Criar ficha digital” para começar.', 'info'); return; }
+    if (!sheet) {
+      showToast(isOwn
+        ? 'Este investigador ainda não tem ficha digital. Use “Criar ficha digital” para começar.'
+        : `${(char && char.name) || 'Este investigador'} ainda não tem ficha digital.`, 'info');
+      return;
+    }
     sheetStore.svCurrentSheet = sheet;
+    sheetStore.svCurrentChar = char;
+    sheetStore.svIsOwn = isOwn;
+    sheetStore.svCanPlay = isOwn || !!store.isGuardian;
 
-    document.getElementById('sv-edit-btn').setAttribute('onclick', `prepareEditFromViewer('${charId}')`);
+    // Só quem joga com o investigador edita a ficha e a lista de companheiros
+    const editBtn = document.getElementById('sv-edit-btn');
+    editBtn.setAttribute('onclick', `prepareEditFromViewer('${charId}')`);
+    editBtn.style.display = isOwn ? '' : 'none';
+    const addCompanionBtn = document.getElementById('sv-companion-add-btn');
+    if (addCompanionBtn) addCompanionBtn.style.display = isOwn ? '' : 'none';
+    await renderOwnerNote(char, isOwn);
 
     renderViewerPage1(char, sheet);
     await renderViewerPage2(char, sheet);
 
     document.getElementById('sheet-viewer-overlay').classList.add('open');
     switchViewerTab(1);
+  }
+
+// Aviso no topo quando a ficha é de outro jogador: de quem é e o que dá para fazer nela
+async function renderOwnerNote(char, isOwn) {
+    const note = document.getElementById('sv-owner-note');
+    if (!note) return;
+    if (isOwn || !char) { note.hidden = true; note.textContent = ''; return; }
+    let who = char.user_email ? char.user_email.split('@')[0] : 'outro jogador';
+    if (char.user_id) {
+      const { data: prof } = await sb.from('profiles').select('display_name, nickname').eq('user_id', char.user_id).maybeSingle();
+      if (prof && prof.display_name) who = prof.nickname ? `${prof.display_name} (@${prof.nickname.replace(/^@/, '')})` : prof.display_name;
+    }
+    note.textContent = store.isGuardian
+      ? `Ficha de ${char.name || 'investigador'}, jogado por ${who}. Como Guardião, você pode marcar perícias e ajustar PV, Sanidade, PM e Sorte. Só quem joga com este investigador edita a ficha em si.`
+      : `Ficha de ${char.name || 'investigador'}, jogado por ${who}. Só quem joga com este investigador pode alterá-la.`;
+    note.hidden = false;
   }
 
 export function prepareEditFromViewer(charId) {
@@ -36,6 +82,7 @@ export function prepareEditFromViewer(charId) {
 export function closeSheetViewer() {
     document.getElementById('sheet-viewer-overlay').classList.remove('open');
     sheetStore.svCurrentCharId = null;
+    sheetStore.svCurrentChar = null;
     sheetStore.svCurrentSheet = null;
   }
 
@@ -179,6 +226,7 @@ export async function adjustVital(key, delta) {
   }
 
 export async function updateVitalValue(key, newVal) {
+    if (!sheetStore.svCanPlay) { showToast('Só quem joga com este investigador (ou o Guardião) pode alterar a ficha.', 'info'); return; }
     const field = key === 'sorte' ? 'sorte' : key + '_atual';
     sheetStore.svCurrentSheet[field] = newVal;
 
@@ -230,7 +278,9 @@ export async function renderCompanions(charId) {
     }
 
     if (!links || links.length === 0) {
-      grid.innerHTML = '<p class="sv-empty">Nenhum companheiro adicionado ainda. Use “Adicionar companheiro” para ligar outro investigador a este.</p>';
+      grid.innerHTML = sheetStore.svIsOwn
+        ? '<p class="sv-empty">Nenhum companheiro adicionado ainda. Use “Adicionar companheiro” para ligar outro investigador a este.</p>'
+        : '<p class="sv-empty">Nenhum companheiro adicionado.</p>';
       return;
     }
 
@@ -238,7 +288,7 @@ export async function renderCompanions(charId) {
       const name = link.linked ? link.linked.name : '(desconhecido)';
       return `
       <div class="sv-companion-card">
-        <button class="sv-companion-remove" onclick="removeCompanion(${jsArg(link.id)}, ${jsArg(name || '')})" aria-label="Remover ${esc(name || 'companheiro')} dos companheiros" title="Remover companheiro">✕</button>
+        ${sheetStore.svIsOwn ? `<button class="sv-companion-remove" onclick="removeCompanion(${jsArg(link.id)}, ${jsArg(name || '')})" aria-label="Remover ${esc(name || 'companheiro')} dos companheiros" title="Remover companheiro">✕</button>` : ''}
         ${link.linked && link.linked.avatar_url ? `<img src="${esc(safeUrl(link.linked.avatar_url))}" alt="" />` : `<div class="sv-companion-placeholder" aria-hidden="true">👤</div>`}
         <div class="nm">${esc(name || '(sem nome)')}</div>
       </div>
@@ -318,6 +368,7 @@ function checkedKeys(sheet) {
 }
 
 export async function toggleSkillChecked(skillKeyValue) {
+    if (!sheetStore.svCanPlay) { showToast('Só quem joga com este investigador (ou o Guardião) pode marcar perícias.', 'info'); return; }
     const sheet = sheetStore.svCurrentSheet;
     const before = (sheet.checked_skills || []).slice();
     const keys = checkedKeys(sheet);
@@ -332,7 +383,7 @@ export async function toggleSkillChecked(skillKeyValue) {
       showToast(friendlyError(error, 'marcar a perícia'), 'error');
       return;
     }
-    renderViewerPage1(store.myCharacters.find(c => c.id === sheetStore.svCurrentCharId), sheet);
+    renderViewerPage1(sheetStore.svCurrentChar, sheet);
   }
 
 export function rollSkillTest(skillName, target) {

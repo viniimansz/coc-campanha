@@ -2,8 +2,10 @@ import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
 import { loadCampaigns } from '../campaigns/campaigns.js';
 import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState } from '../lib/utils.js';
+import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
 
 let guardianProfilesById = {};
+let guardianSheetCharIds = new Set(); // investigadores que já têm ficha digital
 
 
 
@@ -24,6 +26,7 @@ export async function loadGuardianPanel() {
       const { data: profs } = await sb.from('profiles').select('user_id, nickname, display_name').in('user_id', userIds);
       (profs || []).forEach(p => { guardianProfilesById[p.user_id] = p; });
     }
+    guardianSheetCharIds = await fetchCharIdsWithSheet((chars || []).map(c => c.id));
 
     if (!store.allCampaigns.length) {
       container.innerHTML = emptyState('Nenhuma campanha criada ainda', 'Use o formulário acima para criar a primeira.');
@@ -61,6 +64,15 @@ export async function loadGuardianPanel() {
     container.innerHTML = html;
   }
 
+// Botões de ficha de um investigador: a ficha digital (do próprio site) e/ou o PDF enviado pelo jogador
+function guardianSheetActions(c) {
+    const digital = guardianSheetCharIds.has(c.id);
+    const parts = [];
+    if (digital) parts.push(`<button class="btn-small primary-small" onclick="openSheetViewer(${jsArg(c.id)})" aria-label="Abrir a ficha digital de ${esc(c.name || 'investigador sem nome')}">Abrir ficha digital</button>`);
+    if (c.ficha_url) parts.push(`<button class="btn-small ${digital ? '' : 'primary-small'}" onclick="window.open(${jsArg(safeUrl(c.ficha_url))}, '_blank', 'noopener')">Ver ficha em PDF</button>`);
+    return parts.join('') || '<span class="guardian-nosheet">Sem ficha ainda</span>';
+  }
+
 export function playerCardHtml(c) {
     const prof = guardianProfilesById[c.user_id];
     const playerLabel = prof && prof.display_name
@@ -83,7 +95,7 @@ export function playerCardHtml(c) {
             ${campaignOptions}
           </select>
           <div class="player-card-actions">
-            ${c.ficha_url ? `<button class="btn-small primary-small" onclick="window.open(${jsArg(safeUrl(c.ficha_url))}, '_blank', 'noopener')">Ver ficha em PDF</button>` : '<span class="guardian-nosheet">Sem ficha em PDF</span>'}
+            ${guardianSheetActions(c)}
           </div>
         </div>
       </div>
@@ -109,7 +121,10 @@ export function openPlayerModal(char) {
       <dl class="detail-list">
         ${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v || '—')}</dd>`).join('')}
       </dl>
-      ${char.ficha_url ? `<div class="detail-actions"><button class="btn-small primary-small" onclick="window.open(${jsArg(safeUrl(char.ficha_url))}, '_blank', 'noopener')">Abrir ficha em PDF</button></div>` : ''}
+      ${guardianSheetCharIds.has(char.id) || char.ficha_url ? `<div class="detail-actions player-card-actions">
+        ${guardianSheetCharIds.has(char.id) ? `<button class="btn-small primary-small" onclick="openSheetViewer(${jsArg(char.id)})">Abrir ficha digital</button>` : ''}
+        ${char.ficha_url ? `<button class="btn-small ${guardianSheetCharIds.has(char.id) ? '' : 'primary-small'}" onclick="window.open(${jsArg(safeUrl(char.ficha_url))}, '_blank', 'noopener')">Abrir ficha em PDF</button>` : ''}
+      </div>` : ''}
     `;
     document.getElementById('player-modal').classList.add('open');
   }

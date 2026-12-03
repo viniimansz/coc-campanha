@@ -1489,7 +1489,9 @@
 
   .profile-avatar-edit-btn:hover { background: var(--teal-dark); color: var(--mist, var(--text-primary)); }
 
-  .profile-namebox { padding-bottom: 0.4rem; }
+  /* A capa sobe 55px sobre esta linha (a foto fica meio dentro dela). O nome começa abaixo da borda da capa
+     e fica acima dela na ordem de empilhamento, para nunca ser cortado. */
+  .profile-namebox { padding-bottom: 0.4rem; padding-top: calc(55px + 0.5rem); position: relative; z-index: 1; }
 
   .profile-display-name {
     font-family: var(--font-body); 
@@ -2804,7 +2806,8 @@ details.help-faq p { padding: 0 1rem 1rem; color: var(--text-secondary); }
   .char-info { width: 100%; }
   .char-name-input, .char-occupation-input { text-align: left; }
   .campaign-detail-banner { height: 160px; }
-  .profile-header-row { flex-direction: column; align-items: flex-start; }
+  .profile-header-row { flex-direction: column; align-items: flex-start; text-align: left; }
+  .profile-namebox { padding-top: 0; text-align: left; }
   .sheet-viewer-topbar { align-items: stretch; }
   .sw-steps-v2 { flex-wrap: wrap; }
   .sw-steps-v2 .sw-step { flex: 1 1 30%; }
@@ -2898,6 +2901,8 @@ input.readonly-calc, .readonly-calc {
 
 /* Pontos acima do limite */
 .sw-points-pill.over { color: var(--danger-text); border-color: var(--danger-text); }
+.sw-points-note { margin: 0 0 0.9rem; padding: 0.6rem 0.9rem; font-size: 0.9375rem; line-height: 1.5; color: var(--text-primary); background: rgba(16,34,41,0.7); border: 1px solid var(--teal); border-radius: 6px; }
+.sw-points-note.over { color: var(--danger-text); border-color: var(--danger-text); }
 
 /* Companheiro sem foto */
 .sv-companion-placeholder {
@@ -3033,6 +3038,36 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 .sw-basics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .sw-basics-grid .form-group { margin-bottom: 0; }
 .sw-basics-grid select.form-input, .sw-basics-grid input.form-input { width: 100%; min-height: 44px; }
+
+/* Cartões de investigador: a área principal abre o perfil; o Guardião tem também um botão para abrir a ficha */
+.roster-card-main { cursor: pointer; }
+.roster-card-actions { padding: 0 0.75rem 0.85rem; text-align: center; }
+.roster-card-actions .btn-small { width: 100%; justify-content: center; }
+.sv-owner-note { margin: 0.75rem 0 1rem; padding: 0.6rem 0.9rem; font-size: 0.9375rem; line-height: 1.5; color: var(--text-primary); background: rgba(16,34,41,0.7); border: 1px solid var(--teal); border-radius: 8px; }
+.sv-owner-note[hidden] { display: none; }
+/* Botões principais pequenos também com 44px de altura em telas de toque */
+@media (pointer: coarse) { .btn-small.primary-small { min-height: 44px; } }
+
+/* Ocupações: o cabeçalho do cartão é um botão que abre a descrição; só "Confirmar ocupação" muda a escolha */
+.occupation-card { padding: 0; cursor: default; }
+.occupation-card-head {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.2rem 0.75rem;
+  width: 100%; min-height: 44px; padding: 0.9rem 1rem; text-align: left; cursor: pointer;
+  background: none; border: 0; border-radius: 8px; color: inherit; font: inherit;
+}
+.occupation-card-head .occupation-card-name { grid-column: 1; margin: 0; }
+.occupation-card-head .occupation-card-meta { grid-column: 1; }
+.occupation-card-chevron { grid-column: 2; grid-row: 1 / span 2; font-size: 1rem; color: var(--teal-light); }
+.occupation-card.open { border-color: var(--teal-light); background: rgba(16,34,41,0.8); }
+.occupation-card-detail { padding: 0 1rem 1rem; border-top: 1px solid var(--border); }
+.occupation-card-blurb { margin: 0.8rem 0; font-size: 1rem; line-height: 1.6; color: var(--text-primary); }
+.occupation-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1rem; margin: 0 0 1rem; font-size: 0.9375rem; line-height: 1.5; }
+.occupation-facts dt { color: var(--text-muted); font-weight: 600; }
+.occupation-facts dd { margin: 0; color: var(--text-secondary); }
+.occupation-card-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.occupation-current { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.8rem; padding: 0.6rem 0.9rem; border: 1px solid var(--teal); border-radius: 8px; background: rgba(16,34,41,0.7); }
+.sw-chip-on { color: var(--text-primary); background: rgba(75,160,141,0.25); border-color: var(--teal-light); }
+@media (max-width: 600px) { .occupation-facts { grid-template-columns: 1fr; gap: 0.1rem; } .occupation-facts dd { margin-bottom: 0.5rem; } }
 
 .sw-chip { display: inline-block; font-size: 0.8125rem; font-weight: 600; color: var(--teal-light); border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.05rem 0.55rem; margin-left: 0.4rem; vertical-align: middle; }
 .sw-pool-info { width: 100%; padding: 0.6rem 0.9rem; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text-secondary); }

@@ -6,6 +6,7 @@ import { sheetStore } from './sheetStore.js';
 import { openSheetViewer } from './sheetViewer.js';
 import * as R from './coc7e.js';
 import { WEAPONS } from './data/weapons.js';
+import { occupationBlurb } from './data/occupationBlurbs.js';
 import { FAMILIES, allChoosableSkills, getFamily, parseKey, skillBaseValue, skillDef, skillKey, skillName } from './data/skills.js';
 
 // ============================================================
@@ -35,6 +36,7 @@ let swState = null;
 let swEditingSheetCharId = null;
 let swExistingSheetId = null;
 let swSelectedChipId = null;
+let swPreviewOccId = null; // ocupação com a descrição aberta na etapa 2 (ainda não confirmada)
 
 function newState() {
   return {
@@ -48,7 +50,7 @@ function newState() {
     persPoints: {}, persExtra: [], customSkills: [],
     weapons: [], equipment: '', backstory: '', antecedentes: {},
     dinheiro: {}, dinheiroAuto: true, nivelCredito: 0,
-    legacy: false,
+    legacy: false, legacyDropped: { occ: 0, pers: 0 },
   };
 }
 
@@ -155,6 +157,7 @@ export async function openSheetWizard() {
 
   swDirty = false;
   swSelectedChipId = null;
+  swPreviewOccId = null;
   $('sheet-wizard-overlay').classList.add('open');
   goToStep(1);
 }
@@ -197,18 +200,66 @@ function loadExistingSheet(e) {
   s.ageAuto = false;
   R.ATTRS.forEach((k) => { s.base[k] = e[k] ?? null; });
   s.sorte = e.sorte ?? null;
-  s.creditPoints = e.nivel_credito || 0;
   const occ = currentOcc();
   s.occFormula = Math.max(0, R.occupationPointOptions(occ, numAttrs()).findIndex((o) => o.suggested));
-  const used = new Set();
-  Object.entries(raw).forEach(([oldKey, v]) => {
-    const key = skillDef(oldKey)?.key;
-    if (!key) return;
-    if (v.pers) s.persPoints[key] = (s.persPoints[key] || 0) + v.pers;
-    if (v.occ) {
-      const idx = (occ?.skills || []).findIndex((slot, i) => !used.has(i) && R.slotInfo(slot, s.era).kind === 'fixed' && R.slotInfo(slot, s.era).keys[0] === key);
-      if (idx >= 0) { used.add(idx); s.slotPoints[idx] = (s.slotPoints[idx] || 0) + v.occ; }
-      else s.persPoints[key] = (s.persPoints[key] || 0) + v.occ;
+  convertLegacyAllocation(raw, occ, e.nivel_credito || 0);
+}
+
+// Distribui os pontos de uma ficha antiga nas regras novas SEM nunca passar do que cada reserva permite.
+// (Antes, os pontos de ocupação que não achavam espaço iam para os pessoais e estouravam: "restam -140 de 130".)
+// O que não cabe é descartado e avisado na etapa de perícias, para a pessoa redistribuir.
+function convertLegacyAllocation(raw, occ, oldCredit) {
+  const s = swState;
+  s.legacyDropped = { occ: 0, pers: 0 };
+  const P = pools();
+
+  // Crédito: dentro da faixa da ocupação e do total de pontos de ocupação
+  s.creditPoints = occ ? Math.max(occ.credit[0], Math.min(occ.credit[1], oldCredit, Math.max(P.occTotal, occ.credit[0]))) : oldCredit;
+  let occLeft = Math.max(0, P.occTotal - s.creditPoints);
+  let persLeft = Math.max(0, P.persTotal - sum(s.customSkills.map((c) => parseInt(c.value, 10) || 0)));
+
+  // Acha (ou prepara) o espaço da ocupação que recebe a perícia `def`
+  const findSlot = (def) => {
+    const slots = occ?.skills || [];
+    // 1º um espaço que já é essa perícia (fixo, ou escolhido há pouco), 2º um espaço de escolha livre em que ela cabe
+    for (let i = 0; i < slots.length; i++) {
+      if (slotKeyOf(i) === def.key) return { i, choice: null };
+    }
+    for (let i = 0; i < slots.length; i++) {
+      if (slotKeyOf(i)) continue; // espaço já usado
+      const info = R.slotInfo(slots[i], s.era);
+      if (info.kind === 'fixed') continue;
+      if (info.keys.includes(def.key)) return { i, choice: { pick: def.key, spec: '' } };
+      const famId = def.family?.id;
+      const freeOk = famId && def.family.free && (info.kind === 'any' || (info.kind === 'spec' && info.family === famId && info.free) || (info.freeFamilies || []).includes(famId));
+      if (freeOk && def.spec) return { i, choice: { pick: famId + '::*', spec: def.spec } };
+    }
+    return null;
+  };
+
+  Object.entries(raw || {}).forEach(([oldKey, v]) => {
+    const def = skillDef(oldKey);
+    if (!def || def.needsSpec) return;
+    const key = def.key;
+    const room = () => Math.max(0, 99 - baseOf(key) - occPointsOnKey(key) - persPointsOnKey(key));
+
+    const occWant = Math.max(0, parseInt(v && v.occ, 10) || 0);
+    if (occWant) {
+      const slot = findSlot(def);
+      const give = slot ? Math.min(occWant, occLeft, room()) : 0;
+      if (slot && give > 0) {
+        if (slot.choice) s.slotChoice[slot.i] = slot.choice;
+        s.slotPoints[slot.i] = (s.slotPoints[slot.i] || 0) + give;
+        occLeft -= give;
+      }
+      s.legacyDropped.occ += occWant - give;
+    }
+
+    const persWant = Math.max(0, parseInt(v && v.pers, 10) || 0);
+    if (persWant) {
+      const give = Math.min(persWant, persLeft, room());
+      if (give > 0) { s.persPoints[key] = (s.persPoints[key] || 0) + give; persLeft -= give; }
+      s.legacyDropped.pers += persWant - give;
     }
   });
 }
@@ -595,21 +646,58 @@ export function renderOccupationsList() {
 
   const cards = filtered.map((o) => {
     const opts = R.occupationPointOptions(o, A);
-    const pts = o.points.map((f) => R.formatPointsFormula(f)).join('  ou  ');
     const best = opts.length ? Math.max(...opts.map((x) => x.value)) : 0;
-    const sel = swState.occupationId === o.id;
+    const confirmed = swState.occupationId === o.id;
+    const open = swPreviewOccId === o.id;
+    const chips = `${o.group && o.group !== o.name ? `<span class="sw-chip">${esc(o.group)}</span>` : ''}${o.lovecraft ? '<span class="sw-chip">Lovecraft</span>' : ''}${eraChip(o)}${confirmed ? '<span class="sw-chip sw-chip-on">Ocupação atual</span>' : ''}`;
+    const blurb = occupationBlurb(o.id);
+    const detail = open ? `
+      <div class="occupation-card-detail" id="occ-detail-${o.id}">
+        ${blurb ? `<p class="occupation-card-blurb">${esc(blurb)}</p>` : ''}
+        <dl class="occupation-facts">
+          <dt>Perícias</dt><dd>${esc(o.text)}</dd>
+          <dt>Nível de Crédito</dt><dd>${o.credit[0]} a ${o.credit[1]}</dd>
+          <dt>Pontos de ocupação</dt><dd>${opts.map((x) => `${esc(x.label)} = ${x.value}`).join('  ou  ') || '—'}${opts.length > 1 ? ` (você escolhe depois; o maior valor com seus atributos é ${best})` : ''}</dd>
+        </dl>
+        <div class="occupation-card-actions">
+          <button type="button" class="btn-small primary-small" onclick="confirmOccupation(${jsArg(o.id)})">${confirmed ? 'Continuar com esta ocupação' : 'Confirmar ocupação'}</button>
+          <button type="button" class="btn-small" onclick="previewOccupation(${jsArg(o.id)})">Escolher outra</button>
+        </div>
+      </div>` : '';
     return `
-      <div class="occupation-card ${sel ? 'selected' : ''}" role="button" tabindex="0" aria-label="Escolher a ocupação ${esc(o.name)}" aria-pressed="${sel}"
-        onclick="selectOccupation(${jsArg(o.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectOccupation(${jsArg(o.id)})}">
-        <div class="occupation-card-name">${esc(o.name)}
-          ${o.group && o.group !== o.name ? `<span class="sw-chip">${esc(o.group)}</span>` : ''}
-          ${o.lovecraft ? '<span class="sw-chip">Lovecraft</span>' : ''}${eraChip(o)}</div>
-        <div class="occupation-card-desc">${esc(o.text)}</div>
-        <div class="occupation-card-meta">Nível de Crédito: ${o.credit[0]} a ${o.credit[1]} • Pontos de ocupação: ${pts}${best ? ` (com seus atributos: até ${best})` : ''}</div>
+      <div class="occupation-card ${confirmed ? 'selected' : ''} ${open ? 'open' : ''}">
+        <button type="button" class="occupation-card-head" id="occ-head-${o.id}" aria-expanded="${open}" ${open ? `aria-controls="occ-detail-${o.id}"` : ''} onclick="previewOccupation(${jsArg(o.id)})">
+          <span class="occupation-card-name">${esc(o.name)} ${chips}</span>
+          <span class="occupation-card-meta">Nível de Crédito: ${o.credit[0]} a ${o.credit[1]}${open ? '' : ' • Toque para ver a descrição'}</span>
+          <span class="occupation-card-chevron" aria-hidden="true">${open ? '▴' : '▾'}</span>
+        </button>${detail}
       </div>`;
   }).join('');
-  list.innerHTML = `<p class="sw-hint" role="status">${filtered.length === total ? `${total} ocupações do Guia do Investigador.` : `${filtered.length} de ${total} ocupações.`}</p>` +
+
+  const cur = currentOcc();
+  const currentBanner = cur ? `<div class="occupation-current" role="status">Ocupação atual: <strong>${esc(cur.name)}</strong>
+      <button type="button" class="btn-small" onclick="goToStep(3)">Continuar para as perícias</button></div>` : '';
+  list.innerHTML = currentBanner + `<p class="sw-hint" role="status">${filtered.length === total ? `${total} ocupações do Guia do Investigador.` : `${filtered.length} de ${total} ocupações.`}</p>` +
     (cards || `<p class="sv-empty">${search ? 'Nenhuma ocupação com esse nome. Tente outra palavra ou apague a busca.' : 'Não há ocupações para esta ambientação.'}</p>`);
+}
+
+// Tocar numa ocupação abre a descrição dela (e fecha a que estava aberta). Só "Confirmar ocupação" muda a escolha.
+export function previewOccupation(occId) {
+  swPreviewOccId = swPreviewOccId === occId ? null : occId;
+  renderOccupationsList();
+  const head = document.getElementById('occ-head-' + occId);
+  if (!head) return;
+  head.focus({ preventScroll: true });
+  const list = $('occupations-list');
+  const card = head.closest('.occupation-card');
+  if (swPreviewOccId === occId && list && card) {
+    // Leva o cartão aberto para o topo da lista, para a descrição e o botão Confirmar ficarem à vista
+    list.scrollTop += card.getBoundingClientRect().top - list.getBoundingClientRect().top - 6;
+    const actions = card.querySelector('.occupation-card-actions');
+    if (actions) actions.scrollIntoView({ block: 'nearest' });
+  } else {
+    head.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function resetOccupation(id) {
@@ -617,17 +705,32 @@ function resetOccupation(id) {
   s.occupationId = id;
   s.slotChoice = {};
   s.slotPoints = {};
+  s.legacyDropped = { occ: 0, pers: 0 }; // o aviso da ficha antiga vale só para a ocupação original
   const occ = currentOcc();
   s.creditPoints = occ ? occ.credit[0] : 0;
   const opts = R.occupationPointOptions(occ, numAttrs());
   s.occFormula = Math.max(0, opts.findIndex((o) => o.suggested));
 }
 
-export function selectOccupation(occId) {
-  if (swState.occupationId !== occId) {
-    // Trocar de ocupação refaz a distribuição dos pontos de ocupação; avisa se já havia pontos colocados
-    resetOccupation(occId);
+export async function confirmOccupation(occId) {
+  const occ = R.findOccupation(occId);
+  if (!occ) return;
+  const cur = currentOcc();
+  if (cur && cur.id !== occId) {
+    // Trocar de ocupação refaz a distribuição dos pontos de ocupação: avisa se já havia pontos colocados
+    const placed = sum(Object.values(swState.slotPoints));
+    if (placed > 0) {
+      const ok = await confirmDialog({
+        title: 'Trocar de ocupação?',
+        text: `Os ${placed} pontos que você colocou nas perícias de ${cur.name} voltam para você distribuir de novo, e o Nível de Crédito volta ao mínimo de ${occ.name}. Os pontos pessoais não mudam.`,
+        confirmLabel: 'Trocar de ocupação',
+        cancelLabel: `Manter ${cur.name}`,
+      });
+      if (!ok) return;
+    }
   }
+  if (swState.occupationId !== occId) resetOccupation(occId);
+  swPreviewOccId = null;
   renderOccupationsList();
   goToStep(3);
 }
@@ -650,12 +753,33 @@ function refreshSkills() {
 
 function pctBlock(total) { return `<span class="sw-skill-fractions">½ ${R.half(total)} · ⅕ ${R.fifth(total)}</span>`; }
 
+// Os pontos saem dos atributos (EDU, INT...): sem eles completos não existe total, e mostrar "restam -30 de 0" só confunde
+function attrsReady() { const A = finalAttrs(); return R.ATTRS.every((k) => Number(A[k]) > 0); }
+
 function renderPointsBar() {
+  if (!attrsReady()) {
+    $('sw-points-bar').innerHTML = '<div class="sw-points-pill">Pontos: defina os atributos para calcular</div>';
+    $('sw-points-note').innerHTML = '<p class="sw-points-note" role="note">Os atributos ainda não estão completos, então não dá para calcular os pontos de ocupação e os pessoais. <button type="button" class="btn-small" onclick="goToStep(1)">Voltar aos atributos</button></p>';
+    return;
+  }
   const P = pools();
   const pill = (label, left, total) => `<div class="sw-points-pill ${left === 0 ? 'depleted' : ''} ${left < 0 ? 'over' : ''}">${label}: restam <strong>${left}</strong> de ${total}</div>`;
   // Sem ocupação escolhida ainda não existe um total de pontos de ocupação: não mostra números sem sentido
   const occPill = currentOcc() ? pill('Ocupação', P.occLeft, P.occTotal) : '<div class="sw-points-pill">Ocupação: escolha uma ocupação para ver os pontos</div>';
   $('sw-points-bar').innerHTML = occPill + pill('Pessoais', P.persLeft, P.persTotal);
+
+  const notes = [];
+  const d = swState.legacyDropped || { occ: 0, pers: 0 };
+  if (swState.legacy && currentOcc() && (d.occ || d.pers)) {
+    const parts = [];
+    if (d.occ) parts.push(`${d.occ} ponto${d.occ === 1 ? '' : 's'} de ocupação`);
+    if (d.pers) parts.push(d.pers === 1 ? '1 ponto pessoal' : `${d.pers} pontos pessoais`);
+    notes.push(`<p class="sw-points-note" role="note">Esta ficha foi feita antes das regras novas. ${parts.join(' e ')} não couberam nas perícias e nos totais atuais, então ${d.occ + d.pers === 1 ? 'foi devolvido' : 'foram devolvidos'}. Distribua de novo logo abaixo.</p>`);
+  }
+  if (P.persLeft < 0) notes.push(`<p class="sw-points-note over" role="alert">Você usou ${P.persLeft === -1 ? '1 ponto pessoal' : `${-P.persLeft} pontos pessoais`} a mais do que tem (${P.persTotal}). Tire pontos de alguma perícia na lista de pontos pessoais.</p>`);
+  // Se o total não chega nem ao Crédito mínimo da ocupação, o cartão de Crédito já explica; aqui seria repetir (e errado: ninguém gastou nada)
+  if (currentOcc() && P.occLeft < 0 && P.occTotal >= creditRange()[0]) notes.push(`<p class="sw-points-note over" role="alert">Você usou ${-P.occLeft} ponto${P.occLeft === -1 ? '' : 's'} de ocupação a mais do que tem (${P.occTotal}). Tire pontos de alguma perícia da ocupação ou do Crédito.</p>`);
+  $('sw-points-note').innerHTML = notes.join('');
 }
 
 function renderOccHead() {

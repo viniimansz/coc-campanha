@@ -3,6 +3,7 @@ import { store } from '../lib/store.js';
 import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile } from '../lib/utils.js';
 import { runBusy, setFieldError, clearFieldError } from '../lib/ux.js';
 import { loadNotes } from '../notes/notes.js';
+import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
 
 let editCampaignId = null;
 
@@ -183,7 +184,7 @@ export async function loadCampaignRoster() {
 
     if (!campaignId) { roster.innerHTML = ''; return; }
 
-    const { data } = await sb.from('characters').select('name, occupation, avatar_url, user_id').eq('campaign_id', campaignId);
+    const { data } = await sb.from('characters').select('id, name, occupation, avatar_url, user_id').eq('campaign_id', campaignId);
 
     if (!data || data.length === 0) {
       roster.innerHTML = emptyState('Nenhum investigador nesta campanha ainda', 'Abra um investigador seu e escolha esta campanha no campo “Campanha”.');
@@ -197,17 +198,27 @@ export async function loadCampaignRoster() {
       (profs || []).forEach(p => { profilesById[p.user_id] = p; });
     }
 
+    // O Guardião ganha um botão para abrir a ficha direto; para os outros, tocar no cartão continua abrindo o perfil
+    const withSheet = store.isGuardian ? await fetchCharIdsWithSheet(data.map(c => c.id)) : new Set();
+
     roster.innerHTML = data.map(c => {
       const prof = profilesById[c.user_id];
       const playerTag = prof && prof.nickname ? `@${prof.nickname}` : (prof && prof.display_name ? prof.display_name : '');
+      const charName = c.name || 'este investigador';
+      const actions = store.isGuardian ? `
+        <div class="roster-card-actions">${withSheet.has(c.id)
+          ? `<button type="button" class="btn-small primary-small" onclick="openSheetViewer(${jsArg(c.id)})" aria-label="Abrir a ficha de ${esc(charName)}">Abrir ficha</button>`
+          : '<span class="guardian-nosheet">Sem ficha digital</span>'}</div>` : '';
       return `
-      <div class="roster-card" onclick="openPublicProfile(${jsArg(c.user_id)})" aria-label="Ver o perfil de quem joga com ${esc(c.name || 'este investigador')}">
-        ${c.avatar_url ? `<img class="roster-card-img" src="${esc(safeUrl(c.avatar_url))}" alt="" />` : `<div class="roster-card-img-placeholder" aria-hidden="true">👤</div>`}
-        <div class="roster-card-body">
-          <div class="roster-card-name">${esc(c.name || '(sem nome)')}</div>
-          <div class="roster-card-occupation">${esc(c.occupation || '—')}</div>
-          ${playerTag ? `<div class="roster-card-player">jogado por ${esc(playerTag)}</div>` : ''}
-        </div>
+      <div class="roster-card">
+        <div class="roster-card-main" onclick="openPublicProfile(${jsArg(c.user_id)})" aria-label="Ver o perfil de quem joga com ${esc(charName)}">
+          ${c.avatar_url ? `<img class="roster-card-img" src="${esc(safeUrl(c.avatar_url))}" alt="" />` : `<div class="roster-card-img-placeholder" aria-hidden="true">👤</div>`}
+          <div class="roster-card-body">
+            <div class="roster-card-name">${esc(c.name || '(sem nome)')}</div>
+            <div class="roster-card-occupation">${esc(c.occupation || '—')}</div>
+            ${playerTag ? `<div class="roster-card-player">jogado por ${esc(playerTag)}</div>` : ''}
+          </div>
+        </div>${actions}
       </div>
     `;
     }).join('');

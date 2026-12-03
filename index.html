@@ -525,7 +525,7 @@
 
     <!-- ETAPA 2: OCUPAÇÃO -->
     <div class="sw-panel" id="sw-panel-2">
-      <p class="sw-intro">Escolha a ocupação do seu investigador (lista completa do Guia do Investigador). Ela define as 8 perícias treinadas, a faixa de Nível de Crédito e quantos pontos você terá. Ao escolher, você segue direto para as perícias.</p>
+      <p class="sw-intro">Escolha a ocupação do seu investigador (lista completa do Guia do Investigador). Ela define as 8 perícias treinadas, a faixa de Nível de Crédito e quantos pontos você terá. Toque numa ocupação para ler a descrição e ver as perícias dela; só depois de tocar em <strong>Confirmar ocupação</strong> a escolha vale e você segue para as perícias.</p>
       <label class="visually-hidden" for="occ-search">Buscar ocupação</label>
       <div class="search-field" role="search" style="max-width:none">
         <input type="text" id="occ-search" placeholder="Buscar ocupação (ex.: médico, detetive, soldado)" autocomplete="off" inputmode="search" oninput="renderOccupationsList()" />
@@ -542,6 +542,7 @@
       <p class="sw-intro">Você tem dois conjuntos de pontos. Os <strong>pontos de ocupação</strong> vão só nas perícias da ocupação e no Nível de Crédito. Os <strong>pontos pessoais</strong> (Inteligência × 2) valem em qualquer perícia. Pontos que sobrarem se perdem. Digite o valor final de uma perícia ou use − e + (5 em 5).</p>
 
       <div class="sw-points-bar" role="status" aria-live="polite" id="sw-points-bar"></div>
+      <div id="sw-points-note"></div>
       <div id="sw-occ-head"></div>
 
       <div class="sw-skills-section-title">Nível de Crédito</div>
@@ -644,6 +645,7 @@
       </div>
       <button class="btn-small primary-small" id="sv-edit-btn" onclick="openSheetWizard()">Editar ficha</button>
     </div>
+    <p class="sv-owner-note" id="sv-owner-note" role="note" hidden></p>
 
     <!-- PÁGINA 1: FICHA -->
     <div class="sv-page active" id="sv-page-1">
@@ -697,7 +699,7 @@
       <p class="sv-ante-text" id="sv-backstory-display"></p>
       <div class="sv-section-title">Companheiros investigadores</div>
       <div class="sv-companions-grid" id="sv-companions-grid"></div>
-      <button class="btn-small" onclick="openAddCompanionModal()">+ Adicionar companheiro</button>
+      <button class="btn-small" id="sv-companion-add-btn" onclick="openAddCompanionModal()">+ Adicionar companheiro</button>
     </div>
   </div>
 </div>

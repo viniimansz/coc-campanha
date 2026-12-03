@@ -13,13 +13,14 @@ Site para a campanha de *Chamado de Cthulhu* (RPG de mesa) que eu mestro com meu
 - **Ficha guiada em 5 passos** (atributos, ocupação, perícias, combate e antecedentes) que segue as regras de criação da 7ª edição e calcula quase tudo sozinha:
   - rolagem dos atributos (3d6×5 e 2d6+6×5), tiro rápido ou compra de 460 pontos, e **ajustes de idade** automáticos (pontos tirados de FOR/CON/DES, Aparência, Movimento e melhorias de Educação rolando os dados)
   - **Sorte** com rolagem própria (duas vezes de 15 a 19 anos), PV, PM, Sanidade, Movimento, Bônus de Dano, Corpo e Esquivar
-  - as **114 ocupações do Guia do Investigador** (busca por nome, filtro pela ambientação), com as perícias de cada uma, a fórmula de pontos de ocupação e a faixa de Nível de Crédito
+  - as **114 ocupações do Guia do Investigador** (busca por nome, filtro pela ambientação), com as perícias de cada uma, a fórmula de pontos de ocupação e a faixa de Nível de Crédito. Tocar numa ocupação abre uma **descrição curta**; a escolha só vale em **Confirmar ocupação** (e trocar de ocupação com pontos já colocados pede confirmação)
   - **Nível de Crédito**: perícia que começa em 0 e só recebe pontos de ocupação, dentro da faixa da ocupação. A tela mostra o padrão de vida, o dinheiro em mãos, o patrimônio e o gasto por dia (Tabela II do Livro do Guardião, 1920 ou era moderna), e o campo Dinheiro dos antecedentes já vem preenchido
   - perícias com nomes do livro e especializações (Arte/Ofício, Ciência, Língua, Lutar, Armas de Fogo, Pilotar, Sobrevivência), com limite dos pontos de ocupação e pessoais conferido a cada clique
   - catálogo com as **104 armas da Tabela XVII**, que preenche dano, alcance, disparos, defeito e os valores Regular/Difícil/Extremo pela perícia do investigador
 - **Visualização da ficha** no estilo do livro, com rolagem de testes de perícia
 - **Campanhas** com capa, lista de investigadores e notas de sessão
-- **Painel do Guardião**: criar e editar campanhas, mover personagens entre campanhas e abrir as fichas de todos
+- **Painel do Guardião**: criar e editar campanhas, mover personagens entre campanhas e abrir as fichas de todos, tanto o PDF quanto a **ficha digital**. O Guardião também tem o botão "Abrir ficha" na lista de investigadores de cada campanha e no perfil de cada jogador. Na ficha de outro jogador ele marca perícias e ajusta PV, Sanidade, PM e Sorte, mas só quem joga com o investigador edita a ficha em si
+- **Fichas feitas antes das regras novas** são convertidas ao abrir. O que não couber nos totais atuais é devolvido (com aviso) para ser distribuído de novo, e os pontos nunca ficam negativos
 - **Tutorial guiado** para quem entra pela primeira vez
 
 ## Usabilidade, acessibilidade e atalhos
@@ -65,7 +66,7 @@ src/
   characters/              CRUD de investigadores, avatar e PDF
   sheet/                   ficha guiada (wizard) e visualização
     coc7e.js               regras de Chamado de Cthulhu 7ª ed. como funções puras (idade, derivados, pontos, Crédito, dinheiro)
-    data/                  perícias, ocupações e armas conforme o Guia do Investigador e o Livro do Guardião
+    data/                  perícias, ocupações (e as descrições curtas delas) e armas conforme o Guia do Investigador e o Livro do Guardião
   campaigns/  notes/       campanhas, elenco e notas de sessão
   players/  profile/       perfis públicos e o próprio perfil
   guardian/                painel do mestre
