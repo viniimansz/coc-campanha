@@ -1,6 +1,6 @@
 import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
-import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile } from '../lib/utils.js';
+import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile, safeFileExt } from '../lib/utils.js';
 import { runBusy, setFieldError, clearFieldError } from '../lib/ux.js';
 import { loadNotes } from '../notes/notes.js';
 import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
@@ -93,7 +93,7 @@ export async function saveEditCampaign() {
     await runBusy(document.getElementById('edit-campaign-save-btn'), 'Salvando…', async () => {
       let coverUrl = null;
       if (editCampaignCoverFile) {
-        const ext = editCampaignCoverFile.name.split('.').pop();
+        const ext = safeFileExt(editCampaignCoverFile);
         const path = `${store.currentUser.id}/campaign-covers/${editCampaignId}.${ext}`;
         const { error: uploadError } = await sb.storage.from('characters').upload(path, editCampaignCoverFile, { upsert: true });
         if (uploadError) { showToast(friendlyError(uploadError, 'enviar a capa'), 'error'); return; }
