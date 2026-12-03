@@ -3023,3 +3023,104 @@ body:has(.modal-overlay.open) .tut-checklist { display: none; }
   .char-name-input, .char-occupation-input { min-height: 44px; }
 }
 body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
+
+/* ================================================================
+   Assistente de ficha: regras automáticas (idade, Sorte, Crédito, perícias, armas)
+================================================================ */
+.sw-hint { display: block; color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.5; margin: 0.35rem 0 0; }
+.sw-bad { color: var(--danger-text); font-weight: 600; }
+
+.sw-basics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.sw-basics-grid .form-group { margin-bottom: 0; }
+.sw-basics-grid select.form-input, .sw-basics-grid input.form-input { width: 100%; min-height: 44px; }
+
+.sw-chip { display: inline-block; font-size: 0.8125rem; font-weight: 600; color: var(--teal-light); border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.05rem 0.55rem; margin-left: 0.4rem; vertical-align: middle; }
+.sw-pool-info { width: 100%; padding: 0.6rem 0.9rem; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text-secondary); }
+.sw-pool-info.ok { color: var(--success-text); border-color: var(--success-text); }
+.sw-pool-info.over { color: var(--danger-text); border-color: var(--danger-text); }
+
+.sw-attr-final { font-size: 0.875rem; color: var(--text-muted); margin-top: 0.3rem; min-height: 2.6em; line-height: 1.35; }
+.sw-attr-final strong { color: var(--teal-light); }
+.sw-attr-diff { color: var(--text-muted); }
+
+.sw-panel-box { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); padding: 0.9rem 1rem; margin-bottom: 1rem; }
+.sw-box-title { font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem; }
+.sw-check { display: flex; gap: 0.6rem; align-items: center; color: var(--text-primary); min-height: 44px; cursor: pointer; }
+.sw-check input { width: 20px; height: 20px; flex: 0 0 auto; }
+.sw-age-line { padding: 0.55rem 0; border-top: 1px solid var(--border); color: var(--text-secondary); }
+.sw-age-line strong { color: var(--text-primary); }
+.sw-deduct-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 0.5rem; }
+.sw-deduct-row label { display: flex; gap: 0.4rem; align-items: center; font-weight: 600; color: var(--text-primary); }
+.sw-deduct-row input { width: 76px; min-height: 44px; text-align: center; background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px; color: var(--text-primary); font-size: 1rem; }
+.sw-deduct-count { font-weight: 700; color: var(--text-secondary); }
+.sw-deduct-count.ok { color: var(--success-text); }
+.sw-deduct-count.over { color: var(--danger-text); }
+.sw-edu-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.5rem; }
+.sw-edu-steps { margin: 0.5rem 0 0; padding-left: 1.2rem; color: var(--text-secondary); }
+.sw-edu-steps li { margin: 0.15rem 0; }
+.sw-luck-row { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; }
+.sw-luck-field { display: flex; gap: 0.5rem; align-items: center; font-weight: 600; color: var(--text-primary); }
+.sw-luck-field input { width: 84px; min-height: 44px; text-align: center; background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px; color: var(--text-primary); font-size: 1.125rem; }
+
+.sw-derived-preview { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); border-radius: 10px; }
+
+/* Perícias */
+.sw-occ-head { margin: 0 0 0.5rem; }
+.sw-occ-title { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 1.125rem; color: var(--text-primary); }
+.sw-formula-choice { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
+.sw-chip-btn { min-height: 44px; padding: 0.4rem 0.9rem; background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+.sw-chip-btn:hover { border-color: var(--teal-light); }
+.sw-chip-btn.selected { background: rgba(111,196,178,0.16); border-color: var(--teal-light); color: var(--teal-light); box-shadow: 0 0 0 2px rgba(111,196,178,0.25); }
+
+.sw-credit { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); padding: 0.9rem 1rem; }
+.sw-credit-top { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; }
+.sw-credit-ctrl { display: flex; gap: 0.4rem; align-items: center; }
+.sw-credit-input { width: 84px !important; font-size: 1.375rem !important; }
+.sw-credit-range { color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.sw-credit-range strong { color: var(--text-primary); }
+.sw-credit-result { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; align-items: center; margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--border); color: var(--text-secondary); }
+.sw-credit-result strong { color: var(--text-primary); }
+.sw-standard { font-weight: 700; font-size: 1.125rem; color: var(--teal-light); }
+.sw-credit-msg { margin-top: 0.6rem; }
+.sw-standards { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.8rem; }
+.sw-standard-chip { font-size: 0.875rem; color: var(--text-muted); border: 1px solid var(--border); border-radius: 999px; padding: 0.15rem 0.7rem; }
+.sw-standard-chip small { opacity: 0.85; }
+.sw-standard-chip.on { color: var(--teal-light); border-color: var(--teal-light); background: rgba(111,196,178,0.12); font-weight: 700; }
+
+.sw-skills-grid-occ { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.sw-skill-row { flex-wrap: wrap; row-gap: 0.4rem; }
+.sw-skill-name { min-width: 0; flex: 1 1 150px; }
+.sw-skill-controls { flex-wrap: wrap; justify-content: flex-end; }
+.sw-skill-input { width: 64px; min-height: 36px; text-align: center; font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 6px; color: var(--text-primary); }
+.sw-skill-input:disabled, .sw-skill-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.sw-skill-row.warn { border-color: #b8923a; }
+.sw-skill-row.warn .sw-skill-input { color: #f0c36a; border-color: #b8923a; }
+.sw-skill-row.has-points { border-color: var(--border-strong); background: var(--surface-3); }
+.sw-skill-row.pending { border-style: dashed; }
+.sw-slot-pick { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.sw-slot-select { width: 100%; min-height: 40px; }
+.sw-slot-spec { width: 100%; min-height: 40px; }
+.sw-add-spec-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; align-items: center; }
+.sw-add-spec-row .form-input { min-height: 44px; flex: 1 1 160px; }
+.sw-details { margin-top: 1.2rem; }
+.sw-details summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); min-height: 44px; display: flex; align-items: center; }
+.sw-details[open] summary { margin-bottom: 0.6rem; }
+
+/* Combate */
+.sw-unarmed { padding: 0.7rem 1rem; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); color: var(--text-secondary); margin-bottom: 0.5rem; }
+.sw-unarmed strong { color: var(--text-primary); }
+.sw-weapon-catalog { max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin: 0.6rem 0 0.5rem; background: var(--surface-1); }
+.sw-wc-group { position: sticky; top: 0; z-index: 1; background: var(--surface-3); color: var(--teal-light); font-weight: 700; padding: 0.4rem 0.8rem; font-size: 0.9375rem; }
+.sw-wc-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; width: 100%; text-align: left; min-height: 44px; padding: 0.5rem 0.8rem; background: none; border: 0; border-bottom: 1px solid var(--border-soft); color: var(--text-primary); font: inherit; cursor: pointer; }
+.sw-wc-item:hover, .sw-wc-item:focus-visible { background: rgba(111,196,178,0.12); }
+.sw-wc-name small { color: var(--text-muted); }
+.sw-wc-meta { color: var(--text-muted); font-size: 0.9375rem; }
+.sw-weapon-row .sw-weapon-name { grid-column: span 2; }
+.sw-weapon-note { grid-column: 1 / -1; margin: 0; color: var(--text-muted); font-size: 0.9375rem; }
+.sw-weapon-row input[readonly].readonly-calc { opacity: 0.85; }
+
+@media (max-width: 600px) {
+  .sw-skills-grid-occ { grid-template-columns: 1fr; }
+  .sw-skill-controls { width: 100%; justify-content: space-between; }
+  .sw-credit-top { flex-direction: column; align-items: flex-start; }
+}
