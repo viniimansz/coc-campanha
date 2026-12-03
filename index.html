@@ -739,6 +739,7 @@
       <dl class="shortcut-list">
         <dt><kbd>/</kbd></dt><dd>Ir para o campo de busca da página</dd>
         <dt><kbd>?</kbd></dt><dd>Abrir esta ajuda</dd>
+        <dt><kbd>d</kbd></dt><dd>Abrir ou fechar o rolador de dados (o botão redondo no canto da tela)</dd>
         <dt><kbd>Esc</kbd></dt><dd>Fechar a janela aberta, ou limpar a busca</dd>
         <dt><kbd>g</kbd> depois <kbd>i</kbd></dt><dd>Ir para Investigadores</dd>
         <dt><kbd>g</kbd> depois <kbd>c</kbd></dt><dd>Ir para Campanhas</dd>
@@ -776,6 +777,59 @@
       <button type="button" class="btn-small primary-small" id="ux-confirm-ok">Confirmar</button>
     </div>
   </div>
+</div>
+
+<!-- ROLADOR DE DADOS: botão redondo no canto inferior direito (só aparece com a pessoa logada; veja src/dice/diceTray.js) -->
+<div id="dice-root" hidden>
+  <section class="dice-tray" id="dice-tray" role="dialog" aria-modal="false" aria-labelledby="dice-tray-title" tabindex="-1" hidden>
+    <div class="dice-tray-head">
+      <h2 class="dice-tray-title" id="dice-tray-title">Rolar dados</h2>
+      <button type="button" class="dice-tray-close" id="dice-close" aria-label="Fechar o rolador de dados">✕</button>
+    </div>
+    <div class="dice-fields">
+      <div class="dice-field">
+        <label for="dice-count">Quantidade</label>
+        <div class="dice-stepper">
+          <button type="button" data-dice-step="count" data-dir="-1" aria-label="Um dado a menos">−</button>
+          <input type="number" id="dice-count" inputmode="numeric" min="1" max="20" value="1" />
+          <button type="button" data-dice-step="count" data-dir="1" aria-label="Um dado a mais">+</button>
+        </div>
+      </div>
+      <div class="dice-field">
+        <label for="dice-bonus">Bônus</label>
+        <div class="dice-stepper">
+          <button type="button" data-dice-step="bonus" data-dir="-1" aria-label="Diminuir o bônus">−</button>
+          <input type="number" id="dice-bonus" inputmode="numeric" min="-99" max="99" value="0" />
+          <button type="button" data-dice-step="bonus" data-dir="1" aria-label="Aumentar o bônus">+</button>
+        </div>
+      </div>
+    </div>
+    <p class="dice-hint">De 1 a 20 dados. O bônus (de −99 a +99) é somado ao total. Toque no dado para rolar.</p>
+    <div class="dice-faces" id="dice-faces" role="group" aria-label="Escolha o dado para rolar"></div>
+    <div class="dice-result" id="dice-result">
+      <p class="dice-result-empty" id="dice-result-empty">Escolha um dado para rolar.</p>
+      <div class="dice-result-body" id="dice-result-body" aria-hidden="true" hidden>
+        <div class="dice-result-formula" id="dice-result-formula"></div>
+        <div class="dice-result-total" id="dice-result-total"></div>
+        <div class="dice-result-detail" id="dice-result-detail"></div>
+      </div>
+    </div>
+    <p class="visually-hidden" id="dice-live" role="status" aria-live="polite"></p>
+    <div class="dice-history" id="dice-history-box" hidden>
+      <div class="dice-history-head">
+        <h3>Últimas rolagens</h3>
+        <button type="button" class="dice-clear" id="dice-clear">Limpar</button>
+      </div>
+      <ol id="dice-history"></ol>
+    </div>
+  </section>
+  <button type="button" class="dice-fab" id="dice-fab" aria-label="Abrir o rolador de dados" aria-expanded="false" aria-controls="dice-tray" title="Rolador de dados (tecla D)">
+    <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false">
+      <path d="M16 3 28 10v12L16 29 4 22V10z"/>
+      <path d="M16 9.5 22.5 20.5H9.5z"/>
+      <path d="M16 9.5V3M16 9.5 4 10M16 9.5 28 10M9.5 20.5 4 10M9.5 20.5 4 22M9.5 20.5 16 29M22.5 20.5 28 10M22.5 20.5 28 22M22.5 20.5 16 29"/>
+    </svg>
+  </button>
 </div>
 
 <!-- AVISOS -->
