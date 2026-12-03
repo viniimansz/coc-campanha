@@ -7,6 +7,8 @@ import './style.css';
 // nav.js precisa estar em window ANTES de tutorial.js, porque o tutorial
 // envolve (wrap) window.showPage.
 
+import * as Utils from './lib/utils.js';
+import * as UX from './lib/ux.js';
 import * as App from './app.js';
 import * as Auth from './auth/auth.js';
 import * as Nav from './nav/nav.js';
@@ -20,7 +22,7 @@ import * as Notes from './notes/notes.js';
 import * as Guardian from './guardian/guardian.js';
 
 const modules = [
-  App, Auth, Nav, Campaigns, Characters,
+  Utils, UX, App, Auth, Nav, Campaigns, Characters,
   SheetWizard, SheetViewer, Players, Profile, Notes, Guardian,
 ];
 
