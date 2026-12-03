@@ -3,10 +3,11 @@ import { showToast, esc, safeUrl, jsArg, friendlyError } from '../lib/utils.js';
 import { confirmDialog } from '../lib/ux.js';
 import { store } from '../lib/store.js';
 import { sheetStore } from './sheetStore.js';
-import { openSheetWizard, loadSheetReferenceData } from './sheetWizard.js';
+import { openSheetWizard } from './sheetWizard.js';
+import { findOccupation } from './coc7e.js';
+import { SIMPLE_SKILLS, skillDef, skillName, skillBaseValue } from './data/skills.js';
 
 export async function openSheetViewer(charId) {
-    await loadSheetReferenceData();
     sheetStore.svCurrentCharId = charId;
     sheetStore.swViewerReturnCharId = null;
 
@@ -55,8 +56,9 @@ export function thirdsBox(total) {
 
 export function renderViewerPage1(char, sheet) {
     document.getElementById('sv-name').textContent = (char && char.name) || '—';
-    const occ = sheetStore.swOccupationsReference.find(o => o.id === sheet.occupation_id);
-    document.getElementById('sv-occupation').textContent = occ ? occ.name : '—';
+    const occ = findOccupation(sheet.occupation_id);
+    const occName = occ ? occ.name : (sheet.raw_skill_allocation?.occupation?.name || (char && char.occupation) || '—');
+    document.getElementById('sv-occupation').textContent = occName;
     document.getElementById('sv-age').textContent = (char && char.age) || '—';
 
     const attrs = [
@@ -76,25 +78,26 @@ export function renderViewerPage1(char, sheet) {
     renderVitalTrack('pm', sheet.pm_atual, sheet.pm_max);
     document.getElementById('sv-sorte-text').textContent = sheet.sorte || 0;
 
+    const skillRows = sheetSkillRows(sheet);
+    const dodge = skillRows.find(r => r.key === 'esquiva');
     document.getElementById('sv-derived-row').innerHTML = `
       <div class="sv-derived-box"><div class="num">${sheet.movimento || 8}</div><div class="lab">Movimento</div></div>
       <div class="sv-derived-box"><div class="num">${esc(sheet.bonus_dano || '0')}</div><div class="lab">Bônus Dano</div></div>
       <div class="sv-derived-box"><div class="num">${sheet.corpo ?? 0}</div><div class="lab">Corpo</div></div>
-      <div class="sv-derived-box"><div class="num">${Math.floor((sheet.destreza||0)/2)}</div><div class="lab">Esquiva</div></div>
+      <div class="sv-derived-box"><div class="num">${dodge ? dodge.total : Math.floor((sheet.destreza||0)/2)}</div><div class="lab">Esquiva</div></div>
       <div class="sv-derived-box"><div class="num">${sheet.nivel_credito ?? 0}</div><div class="lab">Crédito</div></div>
     `;
 
-    const checkedSkills = sheet.checked_skills || [];
+    const checkedSkills = checkedKeys(sheet);
     const skillsGrid = document.getElementById('sv-skills-grid');
     const rows = [];
 
-    sheetStore.swSkillsReference.forEach(ref => {
-      const alloc = (sheet.skills || {})[ref.id];
-      const total = (alloc !== undefined && alloc !== null) ? alloc : getSkillBaseFromSheet(ref.id, sheet);
-      const checked = checkedSkills.includes(ref.id);
+    skillRows.forEach(ref => {
+      const total = ref.total;
+      const checked = checkedSkills.includes(ref.key);
       rows.push(`
         <div class="sv-skill-cell">
-          <div class="chk ${checked ? 'checked' : ''}" role="checkbox" aria-checked="${checked}" aria-label="Marcar ${esc(ref.name)} como usada" onclick="toggleSkillChecked(${jsArg(ref.id)})"></div>
+          <div class="chk ${checked ? 'checked' : ''}" role="checkbox" aria-checked="${checked}" aria-label="Marcar ${esc(ref.name)} como usada" onclick="toggleSkillChecked(${jsArg(ref.key)})"></div>
           <span class="nm">${esc(ref.name)}</span>
           <span class="vl">${total}%</span>
           ${thirdsBox(total)}
@@ -120,7 +123,7 @@ export function renderViewerPage1(char, sheet) {
 
     const weaponsTable = document.getElementById('sv-weapons-table');
     const weapons = sheet.weapons || [];
-    const brawl = Number(sheet.skills?.luta_briga) || 25;
+    const brawl = Number((skillRows.find(r => r.key === 'lutar::Briga') || {}).total) || 25;
     // Cada célula leva uma legenda (data-label): no celular a tabela vira lista e a legenda aparece antes do valor
     const weaponRow = (cells) => `<div class="sv-weapon-line">${cells.map(([label, value]) => `<span data-label="${label}">${value}</span>`).join('')}</div>`;
     let wHtml = `<div class="sv-weapon-line header" aria-hidden="true"><span>Arma</span><span>Regular</span><span>Difícil</span><span>Extremo</span><span>Dano</span><span>Alcance</span><span>Ataques</span></div>`;
@@ -283,30 +286,53 @@ export async function removeCompanion(linkId, name) {
     await renderCompanions(sheetStore.svCurrentCharId);
   }
 
-export function getSkillBaseFromSheet(skillId, sheet) {
-    const ref = sheetStore.swSkillsReference.find(s => s.id === skillId);
-    if (!ref) return 0;
-    if (skillId === 'idioma_proprio') return sheet.educacao || 0;
-    if (skillId === 'esquiva') return Math.round((sheet.destreza || 0) / 2);
-    return ref.base_value;
-  }
+// Chave "canônica" de uma perícia guardada na ficha (as fichas antigas usam ids como luta_briga)
+function canonicalKey(k) { const d = skillDef(k); return d ? d.key : k; }
 
-export async function toggleSkillChecked(skillId) {
-    const checked = sheetStore.svCurrentSheet.checked_skills || [];
-    const idx = checked.indexOf(skillId);
-    if (idx >= 0) checked.splice(idx, 1);
-    else checked.push(skillId);
+// Perícias que aparecem na ficha: todas as comuns (valor guardado ou base) + as especializações que a pessoa tem.
+// Lutar (Briga) e Armas de Fogo (Pistolas, Rifles/Espingardas) aparecem sempre, como na ficha impressa.
+function sheetSkillRows(sheet) {
+  const attrs = { destreza: sheet.destreza, educacao: sheet.educacao };
+  const stored = {};
+  Object.entries(sheet.skills || {}).forEach(([k, v]) => { stored[canonicalKey(k)] = v; });
+  const era = (sheet.raw_skill_allocation && sheet.raw_skill_allocation.era) || '1920s';
+  const keys = new Set();
+  SIMPLE_SKILLS.forEach(s => { if (s.era && s.era !== era && stored[s.id] === undefined) return; if (s.uncommon && stored[s.id] === undefined) return; keys.add(s.id); });
+  ['lutar::Briga', 'armas_de_fogo::Pistolas', 'armas_de_fogo::Rifles/Espingardas'].forEach(k => keys.add(k));
+  Object.keys(stored).forEach(k => keys.add(k));
 
-    sheetStore.svCurrentSheet.checked_skills = checked;
-    const { error } = await sb.from('coc_sheets').update({ checked_skills: checked }).eq('id', sheetStore.svCurrentSheet.id);
+  const rows = [];
+  keys.forEach(key => {
+    const def = skillDef(key);
+    if (def && def.needsSpec && stored[key] === undefined) return;
+    let total = stored[key];
+    if (key === 'credito') total = stored.credito ?? sheet.nivel_credito ?? 0;
+    if (total === undefined || total === null) total = skillBaseValue(def, attrs);
+    rows.push({ key, name: def ? def.name : skillName(key), total: Number(total) || 0 });
+  });
+  return rows.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+function checkedKeys(sheet) {
+  return (sheet.checked_skills || []).map(canonicalKey);
+}
+
+export async function toggleSkillChecked(skillKeyValue) {
+    const sheet = sheetStore.svCurrentSheet;
+    const before = (sheet.checked_skills || []).slice();
+    const keys = checkedKeys(sheet);
+    const idx = keys.indexOf(skillKeyValue);
+    if (idx >= 0) keys.splice(idx, 1); else keys.push(skillKeyValue);
+
+    sheet.checked_skills = keys;
+    const { error } = await sb.from('coc_sheets').update({ checked_skills: keys }).eq('id', sheet.id);
     if (error) {
       // Desfaz a marcação na tela para não mostrar algo que não foi salvo
-      const i = checked.indexOf(skillId);
-      if (i >= 0) checked.splice(i, 1); else checked.push(skillId);
+      sheet.checked_skills = before;
       showToast(friendlyError(error, 'marcar a perícia'), 'error');
       return;
     }
-    renderViewerPage1(store.myCharacters.find(c => c.id === sheetStore.svCurrentCharId), sheetStore.svCurrentSheet);
+    renderViewerPage1(store.myCharacters.find(c => c.id === sheetStore.svCurrentCharId), sheet);
   }
 
 export function rollSkillTest(skillName, target) {
