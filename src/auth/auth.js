@@ -46,6 +46,71 @@ export function humanizeAuthError(msg, ctx) {
     return 'Algo deu errado do nosso lado. Tente de novo em instantes.';
   }
 
+// ---------- Limite de tentativas (neste navegador) ----------
+// Isto segura cliques repetidos e senhas chutadas pela própria tela, e explica quanto falta esperar.
+// NÃO é a proteção de verdade: quem chama a API direto ignora este código. O limite que vale é o do
+// servidor (Supabase Auth > Rate Limits, ver README). Aqui só evitamos gastar o limite dele à toa.
+const RATE_KEY = 'arquivo.auth.tentativas';
+const RATE_RULES = {
+  login:    { max: 5, windowMs: 5 * 60e3, gapMs: 0 },         // só erros de senha contam
+  register: { max: 3, windowMs: 10 * 60e3, gapMs: 0 },
+  reset:    { max: 3, windowMs: 10 * 60e3, gapMs: 30e3 },     // mínimo de 30 s entre dois pedidos de link
+};
+
+function readAttempts() {
+  try {
+    const o = JSON.parse(localStorage.getItem(RATE_KEY));
+    return o && typeof o === 'object' ? o : {};
+  } catch { return {}; }
+}
+function writeAttempts(o) { try { localStorage.setItem(RATE_KEY, JSON.stringify(o)); } catch { /* modo privado: segue sem guardar */ } }
+
+function recentAttempts(action) {
+  const now = Date.now();
+  const list = readAttempts()[action];
+  return (Array.isArray(list) ? list : [])
+    .filter((t) => typeof t === 'number' && t <= now && now - t < RATE_RULES[action].windowMs)
+    .sort((a, b) => a - b);
+}
+
+// Quantos milissegundos ainda faltam para poder tentar (0 = pode agora).
+function msUntilAllowed(action) {
+  const rule = RATE_RULES[action];
+  const hits = recentAttempts(action);
+  const now = Date.now();
+  let wait = 0;
+  if (hits.length >= rule.max) wait = hits[hits.length - rule.max] + rule.windowMs - now;
+  if (rule.gapMs && hits.length) wait = Math.max(wait, hits[hits.length - 1] + rule.gapMs - now);
+  return Math.max(0, wait);
+}
+
+function noteAttempt(action) {
+  const all = readAttempts();
+  all[action] = [...recentAttempts(action), Date.now()];
+  writeAttempts(all);
+}
+
+function forgetAttempts(action) {
+  const all = readAttempts();
+  delete all[action];
+  writeAttempts(all);
+}
+
+function waitText(ms) {
+  const s = Math.ceil(ms / 1000);
+  if (s < 60) return s + (s === 1 ? ' segundo' : ' segundos');
+  const m = Math.ceil(s / 60);
+  return m + (m === 1 ? ' minuto' : ' minutos');
+}
+
+// Devolve true (e mostra o aviso) se a pessoa precisa esperar antes de tentar de novo.
+function blockedByLimit(action, title) {
+  const ms = msUntilAllowed(action);
+  if (ms <= 0) return false;
+  showError(title, 'Foram muitas tentativas seguidas. Espere ' + waitText(ms) + ' e tente de novo.');
+  return true;
+}
+
 // ---------- Validação ----------
 
 function validEmail(input, label = 'Digite seu e-mail.') {
@@ -67,11 +132,15 @@ export async function doLogin() {
     let ok = validEmail(emailEl);
     if (!pass) { setFieldError(passEl, 'Digite sua senha.'); ok = false; }
     if (!ok) return focusFirstInvalid(document.getElementById('tab-login'));
+    if (blockedByLimit('login', 'Espere um pouco para tentar entrar')) return;
 
     const btn = document.querySelector('#tab-login .btn-primary');
     await runBusy(btn, 'Entrando…', async () => {
       const { error } = await sb.auth.signInWithPassword({ email, password: pass });
-      if (error) showError('Não foi possível entrar', humanizeAuthError(error.message, 'login'));
+      if (!error) return forgetAttempts('login');
+      // Só erro de senha/e-mail conta: falha de rede ou limite do servidor não é culpa de quem digitou.
+      if (/invalid|credentials|not confirmed/i.test(error.message || '')) noteAttempt('login');
+      showError('Não foi possível entrar', humanizeAuthError(error.message, 'login'));
     });
   }
 
@@ -89,9 +158,11 @@ export async function doRegister() {
     if (!validEmail(emailEl)) ok = false;
     if (pass.length < 6) { setFieldError(passEl, 'A senha precisa ter pelo menos 6 caracteres. Faltam ' + (6 - pass.length) + '.'); ok = false; }
     if (!ok) return focusFirstInvalid(document.getElementById('tab-register'));
+    if (blockedByLimit('register', 'Espere um pouco para criar a conta')) return;
 
     const btn = document.querySelector('#tab-register .btn-primary');
     await runBusy(btn, 'Criando conta…', async () => {
+      noteAttempt('register'); // cada cadastro gera um e-mail de confirmação, que tem cota no servidor
       const { error } = await sb.auth.signUp({ email, password: pass, options: { data: { display_name: name } } });
       if (error) return showError('Não foi possível criar a conta', humanizeAuthError(error.message, 'register'));
       switchTab('login');
@@ -117,6 +188,8 @@ export async function doForgotPassword() {
     }
     if (!validEmail(emailEl)) return focusFirstInvalid(document.getElementById('tab-login'));
     const email = emailEl.value.trim();
+    if (blockedByLimit('reset', 'Espere um pouco para pedir outro link')) return;
+    noteAttempt('reset'); // cada pedido gera um e-mail, que tem cota no servidor
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
     if (error) return showError('Não foi possível enviar o link', humanizeAuthError(error.message, 'reset'));
     showSuccess('Link enviado', 'Se existir uma conta com ' + email + ', você vai receber um link para criar uma nova senha. Olhe também a caixa de spam.');

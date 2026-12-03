@@ -120,7 +120,7 @@
         <div class="avatar-pick">
           <img id="setup-avatar-preview" class="avatar-pick-preview" src="" alt="Pré-visualização da foto" />
           <button type="button" class="btn-small" onclick="document.getElementById('setup-avatar-input').click()" aria-describedby="setup-avatar-label">Escolher foto</button>
-          <input type="file" id="setup-avatar-input" accept="image/*" class="hidden" onchange="handleSetupAvatarChange(event)" />
+          <input type="file" id="setup-avatar-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="handleSetupAvatarChange(event)" />
         </div>
       </div>
 
@@ -188,14 +188,14 @@
         <div class="profile-cover-placeholder">Sem capa definida</div>
       </div>
       <button class="profile-cover-edit-btn hidden" id="profile-cover-edit-btn" onclick="document.getElementById('profile-cover-input').click()">Trocar capa</button>
-      <input type="file" id="profile-cover-input" accept="image/*" class="hidden" onchange="handleCoverChange(event)" />
+      <input type="file" id="profile-cover-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="handleCoverChange(event)" />
     </div>
 
     <div class="profile-header-row">
       <div class="profile-avatar-wrap">
         <img id="profile-avatar-big" class="profile-avatar-big" src="" alt="Sua foto de perfil" />
         <button class="profile-avatar-edit-btn hidden" id="profile-avatar-edit-btn" onclick="document.getElementById('profile-avatar-input').click()" aria-label="Trocar foto de perfil">✎</button>
-        <input type="file" id="profile-avatar-input" accept="image/*" class="hidden" onchange="handleProfileAvatarChange(event)" />
+        <input type="file" id="profile-avatar-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="handleProfileAvatarChange(event)" />
       </div>
       <div class="profile-namebox" style="flex:1;">
         <h2 class="profile-display-name" id="profile-display-name-view">—</h2>
@@ -263,7 +263,7 @@
             <span class="icon" aria-hidden="true">🖼</span>
             <span>Clique para<br>adicionar foto</span>
           </div>
-          <input type="file" id="avatar-input" accept="image/*" class="hidden" onchange="handleAvatarChange(event)" />
+          <input type="file" id="avatar-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="handleAvatarChange(event)" />
         </div>
         <div class="char-info">
           <label class="visually-hidden" for="char-name">Nome do investigador</label>
@@ -456,7 +456,7 @@
         <span class="form-label">Capa da campanha</span>
         <div id="edit-campaign-cover-preview" class="cover-preview" role="button" tabindex="0" aria-label="Escolher imagem de capa" onclick="document.getElementById('edit-campaign-cover-input').click()"></div>
         <button type="button" class="btn-small" onclick="document.getElementById('edit-campaign-cover-input').click()">Trocar capa</button>
-        <input type="file" id="edit-campaign-cover-input" accept="image/*" class="hidden" onchange="handleEditCampaignCoverChange(event)" />
+        <input type="file" id="edit-campaign-cover-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" onchange="handleEditCampaignCoverChange(event)" />
       </div>
 
       <div class="form-group">

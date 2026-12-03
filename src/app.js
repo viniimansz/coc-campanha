@@ -1,6 +1,6 @@
 import { sb, GUARDIAN_EMAIL } from './lib/supabaseClient.js';
 import { store } from './lib/store.js';
-import { defaultAvatarSvg, esc, showToast, friendlyError, checkFile } from './lib/utils.js';
+import { defaultAvatarSvg, esc, showToast, friendlyError, checkFile, safeFileExt } from './lib/utils.js';
 import { clearFieldError, runBusy } from './lib/ux.js';
 import { loadCampaigns } from './campaigns/campaigns.js';
 import { loadMyCharacters } from './characters/characters.js';
@@ -104,7 +104,7 @@ export async function completeSetup() {
     await runBusy(btn, 'Salvando…', async () => {
       let avatarUrl = store.profileData.avatar_url || null;
       if (store.profileAvatarFile) {
-        const ext = store.profileAvatarFile.name.split('.').pop();
+        const ext = safeFileExt(store.profileAvatarFile);
         const path = `${store.currentUser.id}/profile-avatar.${ext}`;
         const { error: upError } = await sb.storage.from('characters').upload(path, store.profileAvatarFile, { upsert: true });
         if (upError) {

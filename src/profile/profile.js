@@ -1,6 +1,6 @@
 import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
-import { showToast, defaultAvatarSvg, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile } from '../lib/utils.js';
+import { showToast, defaultAvatarSvg, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile, safeFileExt } from '../lib/utils.js';
 import { runBusy, setFieldError, clearFieldError, registerDirtyCheck } from '../lib/ux.js';
 import { loadMyCharacters } from '../characters/characters.js';
 
@@ -104,7 +104,7 @@ export async function saveProfile() {
       let coverUrl = store.profileData.cover_url || null;
 
       if (store.profileAvatarFile) {
-        const ext = store.profileAvatarFile.name.split('.').pop();
+        const ext = safeFileExt(store.profileAvatarFile);
         const path = `${store.currentUser.id}/profile-avatar.${ext}`;
         const { error: upErr } = await sb.storage.from('characters').upload(path, store.profileAvatarFile, { upsert: true });
         if (upErr) { showToast(friendlyError(upErr, 'enviar a foto'), 'error'); return; }
@@ -113,7 +113,7 @@ export async function saveProfile() {
       }
 
       if (store.profileCoverFile) {
-        const ext = store.profileCoverFile.name.split('.').pop();
+        const ext = safeFileExt(store.profileCoverFile);
         const path = `${store.currentUser.id}/profile-cover.${ext}`;
         const { error: upErr } = await sb.storage.from('characters').upload(path, store.profileCoverFile, { upsert: true });
         if (upErr) { showToast(friendlyError(upErr, 'enviar a capa'), 'error'); return; }
