@@ -392,7 +392,7 @@
   <!-- PÁGINA: GUARDIÃO -->
   <div class="page" id="page-guardian">
     <h2 class="page-title">Painel do Guardião</h2>
-    <p class="page-subtitle">Crie campanhas, mova investigadores entre elas e abra as fichas de todos.</p>
+    <p class="page-subtitle">Crie campanhas, mova investigadores entre elas, abra as fichas de todos e cuide das contas cadastradas.</p>
 
     <form class="new-campaign-form" onsubmit="createCampaign(); return false;" novalidate>
       <div class="note-form-title">Nova campanha</div>
@@ -412,6 +412,15 @@
     <p class="search-empty" id="guardian-search-empty" role="status">Nada encontrado. Tente outro nome.</p>
 
     <div id="guardian-campaigns"></div>
+
+    <h3 class="guardian-section-title" id="guardian-accounts-title">Contas cadastradas <span class="guardian-count" id="guardian-accounts-count"></span></h3>
+    <p class="page-subtitle">Todas as contas criadas no site, inclusive as que ainda não confirmaram o e-mail ou não terminaram o perfil. Excluir uma conta apaga a pessoa, os investigadores, as fichas e os arquivos dela, e não dá para desfazer.</p>
+    <div class="search-field" role="search">
+      <label class="visually-hidden" for="guardian-accounts-search">Buscar conta por nome ou e-mail</label>
+      <input type="text" id="guardian-accounts-search" placeholder="Buscar nome ou e-mail" autocomplete="off" inputmode="search" enterkeyhint="search" data-filter="#guardian-accounts .account-row" data-filter-empty="guardian-accounts-empty" />
+    </div>
+    <p class="search-empty" id="guardian-accounts-empty" role="status">Nenhuma conta encontrada. Tente outro nome ou e-mail.</p>
+    <div id="guardian-accounts" class="account-list" aria-live="polite"></div>
   </div>
 
   </main>

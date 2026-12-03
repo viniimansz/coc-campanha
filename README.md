@@ -21,7 +21,7 @@ Site para a campanha de *Chamado de Cthulhu* (RPG de mesa) que eu mestro com meu
 - **Rolador de dados**: botão redondo no canto inferior direito (ou a tecla `d`) com d4, d6, d8, d10, d12, d20 e d100, quantidade de dados (1 a 20), bônus somado ao total e as últimas rolagens. Fica por cima da ficha aberta e não grava nada
 - **Dados honestos**: todo sorteio (atributos, Sorte, melhorias de EDU, testes de perícia e o rolador) passa por `src/lib/dice.js`, que usa o gerador criptográfico do navegador e descarta as sobras da divisão para não favorecer nenhuma face
 - **Campanhas** com capa, lista de investigadores e notas de sessão
-- **Painel do Guardião**: criar e editar campanhas, mover personagens entre campanhas e abrir as fichas de todos, tanto o PDF quanto a **ficha digital**. O Guardião também tem o botão "Abrir ficha" na lista de investigadores de cada campanha e no perfil de cada jogador. Na ficha de outro jogador ele marca perícias e ajusta PV, Sanidade, PM e Sorte, mas só quem joga com o investigador edita a ficha em si
+- **Painel do Guardião**: criar e editar campanhas, mover personagens entre campanhas, abrir as fichas de todos, tanto o PDF quanto a **ficha digital**, e ver e excluir as **contas cadastradas** (inclusive as que não confirmaram o e-mail ou não terminaram o perfil; a exclusão apaga a pessoa, os investigadores, as fichas e os arquivos dela, pede confirmação e não dá para desfazer; a conta do Guardião e contas que criaram campanhas não saem por ali). O Guardião também tem o botão "Abrir ficha" na lista de investigadores de cada campanha e no perfil de cada jogador. Na ficha de outro jogador ele marca perícias e ajusta PV, Sanidade, PM e Sorte, mas só quem joga com o investigador edita a ficha em si
 - **Fichas feitas antes das regras novas** são convertidas ao abrir. O que não couber nos totais atuais é devolvido (com aviso) para ser distribuído de novo, e os pontos nunca ficam negativos
 - **Tutorial guiado** para quem entra pela primeira vez
 
@@ -98,6 +98,7 @@ O esquema completo está em `supabase/migrations/`:
 - `0003_ocupacoes_guia.sql`: tira a trava que só deixava a ficha usar as 22 ocupações antigas. Rode no **SQL Editor** do Supabase. Sem ela o site funciona, mas a ficha é salva sem o vínculo com a ocupação (o nome fica guardado dentro da própria ficha)
 
 - `0004_limites_e_taxa.sql`: tetos de tamanho nos campos e no JSON da ficha, bucket só com JPG/PNG/WebP/GIF/PDF de até 10 MB, cota de 200 MB por conta, limite de escritas por minuto, e-mail do dono gravado pelo banco. Também conserta o bug que impedia quem tinha 10 investigadores de salvar alterações. Rode no **SQL Editor**; pode rodar de novo sem problema
+- `0005_guardiao_gerencia_contas.sql`: duas funções que só o Guardião consegue usar (`guardiao_listar_contas` e `guardiao_excluir_conta`) e a permissão para ele apagar arquivos do bucket. É o que liga a lista "Contas cadastradas" do Painel do Guardião. Apagar uma conta de verdade só é possível no servidor, porque exige a chave secreta do projeto, que nunca vai para o site; por isso a exclusão passa por uma função do banco que confere o e-mail do Guardião. Sem rodar esta migração o site funciona normalmente e a lista mostra um aviso. Rode no **SQL Editor**; pode rodar de novo sem problema
 
 As regras da ficha (ocupações, perícias, armas, fórmulas) ficam no código, em `src/sheet/`, e não nas tabelas `occupations_reference` e `skills_reference`, que o site não lê mais. Para corrigir um valor, edite `src/sheet/data/*.js`.
 
@@ -113,6 +114,8 @@ As regras da ficha (ocupações, perícias, armas, fórmulas) ficam no código, 
 - Fichas com `pv_max` absurdo não travam mais a tela (a barra de vida desenha no máximo 200 quadradinhos)
 
 **O que o banco faz (migração 0004):** tetos nos campos, bucket com tipos e tamanho fixos, cota por conta, no máximo 240 alterações de ficha, 60 de investigador, 30 de perfil, campanha ou nota por minuto, 5 investigadores novos a cada 10 minutos e 30 envios de arquivo a cada 10 minutos.
+
+**Excluir contas (migração 0005):** só quem entra com o e-mail do Guardião lista ou apaga contas; o banco confere o e-mail a cada chamada, então esconder o botão no site não é a proteção. A função se recusa a apagar a conta do Guardião e contas que criaram campanhas. Os investigadores, as fichas, os vínculos e o perfil saem junto (já eram ligados à conta com `ON DELETE CASCADE`); as notas ficam. Depois de apagar a conta, o site remove também as fotos e PDFs da pasta dela no Storage. Quem estava com a sessão aberta perde o login ao renovar o acesso (no máximo 1 hora).
 
 **O que só dá para fazer no painel do Supabase**
 
