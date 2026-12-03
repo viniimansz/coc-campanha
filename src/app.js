@@ -1,6 +1,7 @@
 import { sb, GUARDIAN_EMAIL } from './lib/supabaseClient.js';
 import { store } from './lib/store.js';
-import { defaultAvatarSvg } from './lib/utils.js';
+import { defaultAvatarSvg, esc, showToast, friendlyError, checkFile } from './lib/utils.js';
+import { clearFieldError, runBusy } from './lib/ux.js';
 import { loadCampaigns } from './campaigns/campaigns.js';
 import { loadMyCharacters } from './characters/characters.js';
 import { loadProfile } from './profile/profile.js';
@@ -65,6 +66,8 @@ export function finishEnteringApp() {
 export function handleSetupAvatarChange(event) {
     const file = event.target.files[0];
     if (!file) return;
+    const problem = checkFile(file, { kind: 'image', maxMB: 5 });
+    if (problem) { event.target.value = ''; showToast(problem, 'error'); return; }
     store.profileAvatarFile = file;
     const reader = new FileReader();
     reader.onload = (ev) => { document.getElementById('setup-avatar-preview').src = ev.target.result; };
@@ -72,49 +75,73 @@ export function handleSetupAvatarChange(event) {
   }
 
 export async function completeSetup() {
-    const name = document.getElementById('setup-display-name').value.trim();
-    const nickname = document.getElementById('setup-nickname').value.trim().replace(/^@/, '');
+    const nameEl = document.getElementById('setup-display-name');
+    const nickEl = document.getElementById('setup-nickname');
+    const box = document.getElementById('setup-error');
+    const name = nameEl.value.trim();
+    const nickname = nickEl.value.trim().replace(/^@/, '');
     const bio = document.getElementById('setup-bio').value.trim();
+    box.style.display = 'none';
+    clearFieldError(nameEl); clearFieldError(nickEl);
 
-    if (!name || !nickname) {
-      const el = document.getElementById('setup-error');
-      el.textContent = 'Nome e nickname são obrigatórios.';
-      el.style.display = 'block';
-      return;
+    // Mensagens ao lado de cada campo; a caixa de baixo só resume o que falta
+    let ok = true;
+    if (!name) { nameEl.classList.add('is-invalid'); nameEl.setAttribute('aria-invalid', 'true'); ok = false; }
+    if (!nickname) { nickEl.classList.add('is-invalid'); nickEl.setAttribute('aria-invalid', 'true'); ok = false; }
+    else if (!/^[\p{L}\p{N}._-]{2,30}$/u.test(nickname)) {
+      nickEl.classList.add('is-invalid'); nickEl.setAttribute('aria-invalid', 'true'); ok = false;
+      box.innerHTML = '<strong>Apelido inválido</strong><span>Use de 2 a 30 letras, números, ponto, hífen ou _. Sem espaços.</span>';
+      box.style.display = 'block';
+      return nickEl.focus();
+    }
+    if (!ok) {
+      box.innerHTML = '<strong>Faltam dados</strong><span>Preencha ' + (!name && !nickname ? 'o nome e o apelido' : !name ? 'o nome' : 'o apelido') + ' para continuar.</span>';
+      box.style.display = 'block';
+      return (!name ? nameEl : nickEl).focus();
     }
 
-    let avatarUrl = store.profileData.avatar_url || null;
-    if (store.profileAvatarFile) {
-      const ext = store.profileAvatarFile.name.split('.').pop();
-      const path = `${store.currentUser.id}/profile-avatar.${ext}`;
-      await sb.storage.from('characters').upload(path, store.profileAvatarFile, { upsert: true });
-      const { data: urlData } = sb.storage.from('characters').getPublicUrl(path);
-      avatarUrl = urlData.publicUrl + '?t=' + Date.now();
-    }
+    const btn = document.querySelector('#setup-screen .btn-primary');
+    await runBusy(btn, 'Salvando…', async () => {
+      let avatarUrl = store.profileData.avatar_url || null;
+      if (store.profileAvatarFile) {
+        const ext = store.profileAvatarFile.name.split('.').pop();
+        const path = `${store.currentUser.id}/profile-avatar.${ext}`;
+        const { error: upError } = await sb.storage.from('characters').upload(path, store.profileAvatarFile, { upsert: true });
+        if (upError) {
+          box.innerHTML = '<strong>Não foi possível enviar a foto</strong><span>' + esc(friendlyError(upError, 'enviar a foto')) + '</span>';
+          box.style.display = 'block';
+          return;
+        }
+        const { data: urlData } = sb.storage.from('characters').getPublicUrl(path);
+        avatarUrl = urlData.publicUrl + '?t=' + Date.now();
+      }
 
-    const { error } = await sb.from('profiles').upsert({
-      user_id: store.currentUser.id,
-      display_name: name,
-      nickname: nickname,
-      bio: bio,
-      avatar_url: avatarUrl,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id' });
+      const { error } = await sb.from('profiles').upsert({
+        user_id: store.currentUser.id,
+        display_name: name,
+        nickname: nickname,
+        bio: bio,
+        avatar_url: avatarUrl,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' });
 
-    if (error) {
-      const el = document.getElementById('setup-error');
-      el.textContent = 'Erro: ' + error.message;
-      el.style.display = 'block';
-      return;
-    }
+      if (error) {
+        box.innerHTML = '<strong>Não foi possível salvar</strong><span>' + esc(friendlyError(error, 'salvar o perfil')) + '</span>';
+        box.style.display = 'block';
+        return;
+      }
 
-    store.profileAvatarFile = null;
-    document.getElementById('setup-screen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    finishEnteringApp();
+      store.profileAvatarFile = null;
+      document.getElementById('setup-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      finishEnteringApp();
+    });
   }
 
 export function showLogin() {
     document.getElementById('login-screen').style.display = 'flex';
     document.getElementById('app').style.display = 'none';
+    document.getElementById('setup-screen').style.display = 'none';
+    const pass = document.getElementById('login-password');
+    if (pass) pass.value = '';
   }

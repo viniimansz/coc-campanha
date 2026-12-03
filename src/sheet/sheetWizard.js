@@ -1,5 +1,6 @@
 import { sb } from '../lib/supabaseClient.js';
-import { showToast, esc, jsArg } from '../lib/utils.js';
+import { showToast, esc, jsArg, friendlyError } from '../lib/utils.js';
+import { runBusy, confirmDialog, registerDirtyCheck } from '../lib/ux.js';
 import { store } from '../lib/store.js';
 import { sheetStore } from './sheetStore.js';
 import { openSheetViewer } from './sheetViewer.js';
@@ -7,6 +8,11 @@ import { openSheetViewer } from './sheetViewer.js';
 const ATTR_LABELS = {
   forca: 'FOR', constituicao: 'CON', tamanho: 'TAM', destreza: 'DES',
   aparencia: 'APA', inteligencia: 'INT', poder: 'POD', educacao: 'EDU'
+};
+
+const ATTR_FULL_NAMES = {
+  forca: 'Força', constituicao: 'Constituição', tamanho: 'Tamanho', destreza: 'Destreza',
+  aparencia: 'Aparência', inteligencia: 'Inteligência', poder: 'Poder', educacao: 'Educação'
 };
 
 const ATTR_ROLL_TYPE = {
@@ -23,14 +29,45 @@ let swExistingSheetId = null;
 let swSelectedChipId = null;
 
 const SW_STEP_META = {
-  1: { title: 'Atributos', sub: 'Role os dados ou preencha os oito atributos base do seu investigador.' },
-  2: { title: 'Ocupação', sub: 'Escolha a profissão que abre portas e fecha outras.' },
-  3: { title: 'Perícias', sub: 'Distribua os pontos entre o que seu investigador aprendeu a fazer.' },
-  4: { title: 'Combate', sub: 'Registre armas, defesas e o que ele carrega para o inevitável.' },
-  5: { title: 'Antecedentes', sub: 'Costure a história, os medos e as pessoas que o mantêm de pé.' },
+  1: { title: 'Atributos', sub: 'Role os dados ou digite os oito atributos básicos do investigador.' },
+  2: { title: 'Ocupação', sub: 'Escolha a profissão do investigador. Ela define quais perícias ele treina melhor.' },
+  3: { title: 'Perícias', sub: 'Distribua os pontos entre as coisas que o investigador sabe fazer.' },
+  4: { title: 'Combate', sub: 'Registre as armas e o equipamento de combate.' },
+  5: { title: 'Antecedentes', sub: 'Conte a história, os medos e as pessoas importantes. Tudo aqui é opcional.' },
 };
 
 const SW_TOTAL_STEPS = 5;
+
+// Há alterações na ficha que ainda não foram gravadas? Usado para avisar antes de fechar.
+let swDirty = false;
+export function markSheetDirty() { swDirty = true; }
+registerDirtyCheck(() => swDirty && document.getElementById('sheet-wizard-overlay').classList.contains('open'));
+
+(function watchWizardChanges() {
+  const overlay = document.getElementById('sheet-wizard-overlay');
+  if (!overlay) return;
+  // Campos digitados (a busca não conta como alteração da ficha)
+  const onEdit = (e) => { if (!e.target.closest('.search-field')) swDirty = true; };
+  overlay.addEventListener('input', onEdit);
+  overlay.addEventListener('change', onEdit);
+  // Cliques que mexem nos dados (escolher ocupação, pontos, valores rolados...). Navegar entre etapas não conta.
+  overlay.addEventListener('click', (e) => {
+    if (e.target.closest('.sw-panel') && !e.target.closest('.form-actions, .search-field, .sw-step')) swDirty = true;
+  });
+})();
+
+// Fechar pelo botão "Fechar" ou pela tecla Esc: pergunta antes se houver algo não salvo
+export async function requestCloseSheetWizard() {
+  if (!swDirty) { closeSheetWizard(); return; }
+  const ok = await confirmDialog({
+    title: 'Fechar sem finalizar a ficha?',
+    text: 'As alterações desta ficha ainda não foram salvas e serão perdidas.',
+    confirmLabel: 'Fechar sem salvar',
+    cancelLabel: 'Continuar editando',
+    danger: true,
+  });
+  if (ok) closeSheetWizard();
+}
 
 
 
@@ -47,7 +84,7 @@ export async function loadSheetReferenceData() {
   }
 
 export async function openSheetWizard() {
-    if (!store.editingCharId) { showToast('Salve o personagem antes de criar a ficha.'); return; }
+    if (!store.editingCharId) { showToast('Salve o investigador antes de criar a ficha digital.', 'info'); return; }
     await loadSheetReferenceData();
 
     swEditingSheetCharId = store.editingCharId;
@@ -69,7 +106,12 @@ export async function openSheetWizard() {
       nivelCredito: 0
     };
 
-    const { data: existing } = await sb.from('coc_sheets').select('*').eq('character_id', store.editingCharId).maybeSingle();
+    const { data: existing, error: existingError } = await sb.from('coc_sheets').select('*').eq('character_id', store.editingCharId).maybeSingle();
+    if (existingError) {
+      // Sem isso, uma falha de rede faria o assistente abrir "em branco" e criar uma segunda ficha
+      showToast(friendlyError(existingError, 'abrir a ficha'), 'error');
+      return;
+    }
     if (existing) {
       swExistingSheetId = existing.id;
       swState.attrs = {
@@ -87,11 +129,14 @@ export async function openSheetWizard() {
       swState.nivelCredito = existing.nivel_credito || 0;
     }
 
+    swDirty = false;
+    swSelectedChipId = null;
     document.getElementById('sheet-wizard-overlay').classList.add('open');
     goToStep(1);
   }
 
 export function closeSheetWizard() {
+    swDirty = false;
     document.getElementById('sheet-wizard-overlay').classList.remove('open');
   }
 
@@ -100,6 +145,7 @@ export function goToStep(step) {
     document.querySelectorAll('.sw-step').forEach((s, i) => {
       s.classList.remove('active');
       s.classList.toggle('done', (i + 1) < step);
+      if ((i + 1) === step) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
     });
     document.getElementById('sw-panel-' + step).classList.add('active');
     document.getElementById('sw-tab-' + step).classList.add('active');
@@ -115,6 +161,11 @@ export function goToStep(step) {
     if (sub && meta) sub.textContent = meta.sub;
     if (count) count.innerHTML = step + '<span>/' + SW_TOTAL_STEPS + '</span>';
     if (bar) bar.style.width = Math.round((step / SW_TOTAL_STEPS) * 100) + '%';
+    const progress = document.getElementById('sw-progress');
+    if (progress) {
+      progress.setAttribute('aria-valuenow', String(step));
+      progress.setAttribute('aria-valuetext', 'Etapa ' + step + ' de ' + SW_TOTAL_STEPS + ': ' + (meta ? meta.title : ''));
+    }
 
     const box = document.querySelector('.sheet-wizard-box');
     if (box) box.scrollTop = 0;
@@ -149,9 +200,9 @@ export function renderAttributeStep() {
     pool.innerHTML = swState.rolledPool.map(chip => `
       <div class="sw-rolled-chip ${chip.used ? 'used' : ''} ${chip.id === swSelectedChipId ? 'selected' : ''}" draggable="${!chip.used}" data-chip-id="${chip.id}"
         ondragstart="onChipDragStart(event, '${chip.id}')" onclick="onChipClick('${chip.id}')">
-        ${chip.value} <span style="opacity:0.7; font-size:0.7rem;">(${chip.formula})</span>
+        ${chip.value} <span class="sw-chip-formula">(${chip.formula})</span>
       </div>
-    `).join('') || '<span style="font-family:\'EB Garamond\'; font-style:italic; color:var(--ink-light); font-size:0.85rem;">Nenhuma rolagem pendente. Clique em "Rolar Atributos" ou digite valores manualmente abaixo.</span>';
+    `).join('') || '<p class="sv-empty">Nenhuma rolagem pendente. Use “Rolar atributos” ou digite os valores direto nos campos abaixo.</p>';
 
     if (swState.rolledPool.length) {
       const hint = document.createElement('div');
@@ -163,8 +214,8 @@ export function renderAttributeStep() {
     const grid = document.getElementById('sw-attr-grid');
     grid.innerHTML = Object.keys(ATTR_LABELS).map(key => `
       <div class="sw-attr-card" id="sw-attr-card-${key}" ondragover="event.preventDefault(); this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="onAttrDrop(event, '${key}')" onclick="onAttrCardClick('${key}')">
-        <div class="sw-attr-label">${ATTR_LABELS[key]}</div>
-        <div class="sw-attr-value"><input type="number" min="0" max="99" value="${swState.attrs[key] ?? ''}" oninput="setAttrManual('${key}', this.value)" onclick="event.stopPropagation()" /></div>
+        <div class="sw-attr-label" title="${ATTR_FULL_NAMES[key]}">${ATTR_LABELS[key]}</div>
+        <div class="sw-attr-value"><input type="number" min="0" max="99" inputmode="numeric" aria-label="${ATTR_FULL_NAMES[key]} (${ATTR_LABELS[key]}), de 0 a 99" value="${swState.attrs[key] ?? ''}" oninput="setAttrManual('${key}', this.value)" onclick="event.stopPropagation()" /></div>
         <div class="sw-attr-formula">${ATTR_ROLL_TYPE[key]}×5</div>
       </div>
     `).join('');
@@ -203,7 +254,16 @@ export function onAttrDrop(ev, attrKey) {
   }
 
 export function setAttrManual(key, val) {
-    swState.attrs[key] = val === '' ? null : parseInt(val, 10);
+    let n = val === '' ? null : parseInt(val, 10);
+    if (Number.isNaN(n)) n = null;
+    // Evita valores impossíveis: atributos vão de 0 a 99
+    if (n !== null && (n < 0 || n > 99)) {
+      n = Math.min(99, Math.max(0, n));
+      const input = document.querySelector('#sw-attr-card-' + key + ' input');
+      if (input) input.value = n;
+      showToast('Os atributos vão de 0 a 99. O valor foi ajustado para ' + n + '.', 'info');
+    }
+    swState.attrs[key] = n;
     renderDerivedPreview();
   }
 
@@ -236,12 +296,12 @@ export function computeDerived() {
 export function renderDerivedPreview() {
     const d = computeDerived();
     document.getElementById('sw-derived-preview').innerHTML = `
-      <div class="sw-derived-item"><div class="num">${d.pv}</div><div class="lab">PV</div></div>
-      <div class="sw-derived-item"><div class="num">${d.pm}</div><div class="lab">PM</div></div>
+      <div class="sw-derived-item"><div class="num">${d.pv}</div><div class="lab">Vida (PV)</div></div>
+      <div class="sw-derived-item"><div class="num">${d.pm}</div><div class="lab">Magia (PM)</div></div>
       <div class="sw-derived-item"><div class="num">${d.sanidade}</div><div class="lab">Sanidade</div></div>
       <div class="sw-derived-item"><div class="num">${d.sorte}</div><div class="lab">Sorte</div></div>
       <div class="sw-derived-item"><div class="num">${d.movimento}</div><div class="lab">Movimento</div></div>
-      <div class="sw-derived-item"><div class="num">${d.bonusDano}</div><div class="lab">B. Dano</div></div>
+      <div class="sw-derived-item"><div class="num">${d.bonusDano}</div><div class="lab">Bônus de dano</div></div>
     `;
   }
 
@@ -253,13 +313,13 @@ export function renderOccupationsList() {
     list.innerHTML = filtered.map(o => {
       const formula = o.skill_points_formula.replace(/EDU/g, '<b>EDU</b>').replace(/FOR/g, '<b>FOR</b>').replace(/DES/g, '<b>DES</b>').replace(/APA/g, '<b>APA</b>');
       return `
-      <div class="occupation-card ${swState.occupationId === o.id ? 'selected' : ''}" onclick="selectOccupation(${jsArg(o.id)})">
+      <div class="occupation-card ${swState.occupationId === o.id ? 'selected' : ''}" aria-label="Escolher a ocupação ${esc(o.name)}" aria-pressed="${swState.occupationId === o.id}" onclick="selectOccupation(${jsArg(o.id)})">
         <div class="occupation-card-name">${esc(o.name)}</div>
         <div class="occupation-card-desc">${esc(o.description || '')}</div>
-        <div class="occupation-card-meta">Pontos: ${formula} • Crédito: ${o.credit_rating_min}-${o.credit_rating_max}</div>
+        <div class="occupation-card-meta">Pontos de perícia: ${formula} • Crédito: ${o.credit_rating_min} a ${o.credit_rating_max}</div>
       </div>
     `;
-    }).join('') || '<div class="loading">Nenhuma ocupação encontrada.</div>';
+    }).join('') || `<p class="sv-empty">${search ? 'Nenhuma ocupação com esse nome. Tente outra palavra ou apague a busca.' : 'Não há ocupações cadastradas.'}</p>`;
   }
 
 export function selectOccupation(occId) {
@@ -312,7 +372,7 @@ export function skillThirdsHtml(total) {
 
 export function renderOccupationSkills(occ) {
     const container = document.getElementById('sw-occupation-skills');
-    if (!occ) { container.innerHTML = '<div class="loading" style="font-size:0.85rem; padding:0.5rem 0;">Escolha uma ocupação na etapa anterior.</div>'; return; }
+    if (!occ) { container.innerHTML = '<p class="sv-empty">Você ainda não escolheu uma ocupação. <button class="btn-small" onclick="goToStep(2)">Escolher ocupação</button></p>'; return; }
 
     container.innerHTML = occ.suggested_skills.map(skillId => {
       const ref = sheetStore.swSkillsReference.find(s => s.id === skillId);
@@ -324,9 +384,9 @@ export function renderOccupationSkills(occ) {
         <div class="sw-skill-row">
           <span class="sw-skill-name">${esc(ref.name)} <span class="sw-skill-base">(base ${base})</span></span>
           <div class="sw-skill-controls">
-            <button class="sw-skill-btn" onclick="adjustSkillPoints('${skillId}', 'occ', -5)">−</button>
+            <button class="sw-skill-btn" aria-label="Tirar 5 pontos de ${esc(ref.name)}" onclick="adjustSkillPoints(${jsArg(skillId)}, 'occ', -5)">−</button>
             <span class="sw-skill-total">${total}</span>
-            <button class="sw-skill-btn" onclick="adjustSkillPoints('${skillId}', 'occ', 5)">+</button>
+            <button class="sw-skill-btn" aria-label="Pôr 5 pontos em ${esc(ref.name)}" onclick="adjustSkillPoints(${jsArg(skillId)}, 'occ', 5)">+</button>
             ${skillThirdsHtml(total)}
           </div>
         </div>
@@ -347,14 +407,14 @@ export function renderAllSkills() {
         <div class="sw-skill-row">
           <span class="sw-skill-name">${esc(ref.name)} <span class="sw-skill-base">(base ${base})</span></span>
           <div class="sw-skill-controls">
-            <button class="sw-skill-btn" onclick="adjustSkillPoints(${jsArg(ref.id)}, 'pers', -5)">−</button>
+            <button class="sw-skill-btn" aria-label="Tirar 5 pontos de ${esc(ref.name)}" onclick="adjustSkillPoints(${jsArg(ref.id)}, 'pers', -5)">−</button>
             <span class="sw-skill-total">${total}</span>
-            <button class="sw-skill-btn" onclick="adjustSkillPoints(${jsArg(ref.id)}, 'pers', 5)">+</button>
+            <button class="sw-skill-btn" aria-label="Pôr 5 pontos em ${esc(ref.name)}" onclick="adjustSkillPoints(${jsArg(ref.id)}, 'pers', 5)">+</button>
             ${skillThirdsHtml(total)}
           </div>
         </div>
       `;
-    }).join('');
+    }).join('') || '<p class="sv-empty">Nenhuma perícia com esse nome. Tente outra palavra ou apague a busca.</p>';
   }
 
 export function adjustSkillPoints(skillId, pool, delta) {
@@ -367,8 +427,14 @@ export function adjustSkillPoints(skillId, pool, delta) {
     const occUsed = Object.values(swState.skillAllocation).reduce((s, v) => s + (v.occ || 0), 0);
     const persUsed = Object.values(swState.skillAllocation).reduce((s, v) => s + (v.pers || 0), 0);
 
-    if (pool === 'occ' && delta > 0 && occUsed + delta > occTotal) { showToast('Sem pontos de ocupação suficientes.'); return; }
-    if (pool === 'pers' && delta > 0 && persUsed + delta > persTotal) { showToast('Sem pontos pessoais suficientes.'); return; }
+    if (pool === 'occ' && delta > 0 && occUsed + delta > occTotal) {
+      showToast(occTotal ? 'Os pontos de ocupação acabaram. Tire pontos de outra perícia para colocar aqui.' : 'Escolha uma ocupação (etapa 2) e defina a Educação (etapa 1) para ter pontos de ocupação.', 'error');
+      return;
+    }
+    if (pool === 'pers' && delta > 0 && persUsed + delta > persTotal) {
+      showToast(persTotal ? 'Os pontos pessoais acabaram. Tire pontos de outra perícia para colocar aqui.' : 'Defina a Inteligência (etapa 1) para ter pontos pessoais.', 'error');
+      return;
+    }
 
     swState.skillAllocation[skillId][pool] = newVal;
     renderSkillsStep();
@@ -386,6 +452,9 @@ export function updatePointsRemaining() {
     document.getElementById('sw-pers-remaining').textContent = persTotal - persUsed;
     document.getElementById('sw-occ-points-pill').classList.toggle('depleted', occTotal - occUsed === 0);
     document.getElementById('sw-pers-points-pill').classList.toggle('depleted', persTotal - persUsed === 0);
+    // Pontos acima do limite (acontece se um atributo foi reduzido depois de distribuir os pontos)
+    document.getElementById('sw-occ-points-pill').classList.toggle('over', occTotal - occUsed < 0);
+    document.getElementById('sw-pers-points-pill').classList.toggle('over', persTotal - persUsed < 0);
   }
 
 export function addCustomSkillRow() {
@@ -414,7 +483,7 @@ export function updateCustomSkillValue(id, value) {
     const newVal = Math.max(0, parseInt(value, 10) || 0);
 
     if (persUsedSkills + persUsedOtherCustom + newVal > persTotal) {
-      showToast('Sem pontos pessoais suficientes.');
+      showToast('Os pontos pessoais não chegam para esse valor. Tire pontos de outra perícia ou escolha um valor menor.', 'error');
       renderCustomSkills();
       return;
     }
@@ -427,11 +496,11 @@ export function renderCustomSkills() {
     const container = document.getElementById('sw-custom-skills');
     container.innerHTML = swState.customSkills.map(c => `
       <div class="sw-custom-skill-row">
-        <input type="text" placeholder="Ex: Língua (Francês), Ciência (Química)..." value="${esc(c.name || '')}" oninput="updateCustomSkillName(${jsArg(c.id)}, this.value)" />
-        <input type="number" min="0" max="99" value="${esc(c.value || 0)}" oninput="updateCustomSkillValue(${jsArg(c.id)}, this.value)" />
-        <button class="sw-custom-skill-remove" onclick="removeCustomSkillRow(${jsArg(c.id)})">✕</button>
+        <input type="text" aria-label="Nome da perícia personalizada" placeholder="Ex.: Língua (Francês)" value="${esc(c.name || '')}" oninput="updateCustomSkillName(${jsArg(c.id)}, this.value)" />
+        <input type="number" min="0" max="99" inputmode="numeric" aria-label="Pontos da perícia personalizada" value="${esc(c.value || 0)}" oninput="updateCustomSkillValue(${jsArg(c.id)}, this.value)" />
+        <button class="sw-custom-skill-remove" aria-label="Remover esta perícia personalizada" title="Remover" onclick="removeCustomSkillRow(${jsArg(c.id)})">✕</button>
       </div>
-    `).join('') || '<span style="font-family:\'Cormorant Garamond\'; font-style:italic; color:var(--ink-light); font-size:0.85rem;">Nenhuma perícia personalizada ainda.</span>';
+    `).join('') || '<p class="sv-empty">Nenhuma perícia personalizada ainda. Use o botão abaixo para criar uma.</p>';
   }
 
 export function addWeaponRow() {
@@ -448,10 +517,15 @@ export function updateWeaponField(id, field, value) {
     const w = swState.weapons.find(w => w.id === id);
     if (!w) return;
     if (field === 'regular') {
-      w.regular = Math.max(0, parseInt(value, 10) || 0);
+      w.regular = Math.max(0, Math.min(99, parseInt(value, 10) || 0));
       w.dificil = Math.floor(w.regular / 2);
       w.extremo = Math.floor(w.regular / 5);
-      renderWeaponsStep();
+      // Atualiza só os campos calculados: redesenhar a lista tirava o cursor do campo enquanto a pessoa digitava
+      const idx = swState.weapons.indexOf(w);
+      const hard = document.getElementById(`sw-w${idx}-hard`);
+      const ext = document.getElementById(`sw-w${idx}-ext`);
+      if (hard) hard.value = w.dificil;
+      if (ext) ext.value = w.extremo;
       return;
     }
     if (['ataques'].includes(field)) { w[field] = parseInt(value, 10) || 0; }
@@ -460,20 +534,24 @@ export function updateWeaponField(id, field, value) {
 
 export function renderWeaponsStep() {
     const container = document.getElementById('sw-weapons-list');
-    container.innerHTML = swState.weapons.map(w => `
+    container.innerHTML = swState.weapons.map((w, i) => {
+      // Cada campo tem rótulo ligado por for/id, para leitores de tela e para clicar no rótulo
+      const f = (name) => `sw-w${i}-${name}`;
+      return `
       <div class="sw-weapon-row">
-        <div><label>Arma</label><input type="text" value="${esc(w.name || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'name', this.value)" placeholder="Ex: Revólver .38" /></div>
-        <div><label>Regular %</label><input type="number" value="${esc(w.regular || 0)}" oninput="updateWeaponField(${jsArg(w.id)}, 'regular', this.value)" /></div>
-        <div><label>Difícil %</label><input type="text" value="${esc(w.dificil || 0)}" readonly style="opacity:0.7;" /></div>
-        <div><label>Extremo %</label><input type="text" value="${esc(w.extremo || 0)}" readonly style="opacity:0.7;" /></div>
-        <div><label>Dano</label><input type="text" value="${esc(w.dano || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'dano', this.value)" placeholder="1d10" /></div>
-        <div><label>Alcance</label><input type="text" value="${esc(w.alcance || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'alcance', this.value)" /></div>
-        <div><label>Ataques</label><input type="number" value="${esc(w.ataques || 1)}" oninput="updateWeaponField(${jsArg(w.id)}, 'ataques', this.value)" /></div>
-        <div><label>Munição</label><input type="text" value="${esc(w.municao || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'municao', this.value)" /></div>
-        <div><label>Defeito</label><input type="text" value="${esc(w.defeito || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'defeito', this.value)" /></div>
-        <div class="sw-weapon-remove-wrap"><button class="sw-custom-skill-remove" onclick="removeWeaponRow(${jsArg(w.id)})">✕</button></div>
+        <div><label for="${f('name')}">Arma</label><input id="${f('name')}" type="text" value="${esc(w.name || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'name', this.value)" placeholder="Ex.: Revólver .38" /></div>
+        <div><label for="${f('regular')}">Regular (%)</label><input id="${f('regular')}" type="number" min="0" max="99" inputmode="numeric" value="${esc(w.regular || 0)}" oninput="updateWeaponField(${jsArg(w.id)}, 'regular', this.value)" /></div>
+        <div><label for="${f('hard')}">Difícil (%)</label><input id="${f('hard')}" type="text" class="readonly-calc" value="${esc(w.dificil || 0)}" readonly aria-describedby="sw-weapons-calc-hint" /></div>
+        <div><label for="${f('ext')}">Extremo (%)</label><input id="${f('ext')}" type="text" class="readonly-calc" value="${esc(w.extremo || 0)}" readonly aria-describedby="sw-weapons-calc-hint" /></div>
+        <div><label for="${f('dano')}">Dano</label><input id="${f('dano')}" type="text" value="${esc(w.dano || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'dano', this.value)" placeholder="Ex.: 1d10" /></div>
+        <div><label for="${f('alc')}">Alcance</label><input id="${f('alc')}" type="text" value="${esc(w.alcance || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'alcance', this.value)" /></div>
+        <div><label for="${f('atq')}">Ataques</label><input id="${f('atq')}" type="number" min="0" inputmode="numeric" value="${esc(w.ataques || 1)}" oninput="updateWeaponField(${jsArg(w.id)}, 'ataques', this.value)" /></div>
+        <div><label for="${f('mun')}">Munição</label><input id="${f('mun')}" type="text" value="${esc(w.municao || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'municao', this.value)" /></div>
+        <div><label for="${f('def')}">Defeito</label><input id="${f('def')}" type="text" value="${esc(w.defeito || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'defeito', this.value)" /></div>
+        <div class="sw-weapon-remove-wrap"><button class="sw-custom-skill-remove" aria-label="Remover a arma ${esc(w.name || (i + 1))}" title="Remover arma" onclick="removeWeaponRow(${jsArg(w.id)})">✕</button></div>
       </div>
-    `).join('') || '<span style="font-family:\'Cormorant Garamond\'; font-style:italic; color:var(--ink-light); font-size:0.85rem;">Nenhuma arma adicionada. "Desarmado" sempre conta como opção básica de combate.</span>';
+    `;
+    }).join('') || '<p class="sv-empty">Nenhuma arma adicionada. “Desarmado” já está sempre disponível na ficha.</p>';
   }
 
 export function renderAntecedentesStep() {
@@ -521,7 +599,40 @@ export async function finalizeSheet() {
       dinheiro: document.getElementById('ante-dinheiro').value,
       patrimonio: document.getElementById('ante-patrimonio').value
     };
-    swState.nivelCredito = parseInt(document.getElementById('ante-credito').value, 10) || 0;
+    swState.nivelCredito = Math.max(0, Math.min(99, parseInt(document.getElementById('ante-credito').value, 10) || 0));
+
+    // Prevenção de erros: avisa sobre o que está faltando ou fora do limite antes de gravar
+    const problems = [];
+    let backToStep = 0;
+    const missingAttrs = Object.keys(ATTR_LABELS).filter(k => swState.attrs[k] === null || swState.attrs[k] === undefined);
+    if (missingAttrs.length) {
+      problems.push('Atributos em branco: ' + missingAttrs.map(k => ATTR_FULL_NAMES[k]).join(', ') + '. Eles serão salvos como 0.');
+      backToStep = 1;
+    }
+    if (!swState.occupationId) {
+      problems.push('Nenhuma ocupação escolhida.');
+      if (!backToStep) backToStep = 2;
+    }
+    // Recalcula direto dos dados (os contadores da tela só atualizam quando a etapa 3 é aberta)
+    const chosenOcc = sheetStore.swOccupationsReference.find(o => o.id === swState.occupationId);
+    const allocs = Object.values(swState.skillAllocation);
+    const occLeft = (chosenOcc ? evalFormula(chosenOcc.skill_points_formula) : 0) - allocs.reduce((s, v) => s + (v.occ || 0), 0);
+    const persLeft = (swState.attrs.inteligencia || 0) * 2
+      - allocs.reduce((s, v) => s + (v.pers || 0), 0)
+      - swState.customSkills.reduce((s, c) => s + (parseInt(c.value, 10) || 0), 0);
+    if (occLeft < 0 || persLeft < 0) {
+      problems.push('Você usou mais pontos de perícia do que tem. Isso acontece quando um atributo é reduzido depois de distribuir os pontos.');
+      if (!backToStep) backToStep = 3;
+    }
+    if (problems.length) {
+      const goOn = await confirmDialog({
+        title: 'Salvar a ficha assim mesmo?',
+        text: problems.join(' '),
+        confirmLabel: 'Salvar mesmo assim',
+        cancelLabel: 'Voltar e corrigir',
+      });
+      if (!goOn) { goToStep(backToStep); return; }
+    }
 
     const d = computeDerived();
     const finalSkills = {};
@@ -561,26 +672,32 @@ export async function finalizeSheet() {
       updated_at: new Date().toISOString()
     };
 
-    let error;
-    if (swExistingSheetId) {
-      // Em edição: não sobrescreve PV/PM/Sanidade atuais (preserva progresso da sessão)
-      const res = await sb.from('coc_sheets').update(payload).eq('id', swExistingSheetId);
-      error = res.error;
-    } else {
-      // Ficha nova: atual = máximo
-      payload.pv_atual = d.pv;
-      payload.pm_atual = d.pm;
-      payload.sanidade_atual = d.sanidade;
-      const res = await sb.from('coc_sheets').insert(payload);
-      error = res.error;
-    }
+    await runBusy(document.getElementById('sw-finish-btn'), 'Salvando…', async () => {
+      let error;
+      if (swExistingSheetId) {
+        // Em edição: não sobrescreve PV/PM/Sanidade atuais (preserva progresso da sessão)
+        const res = await sb.from('coc_sheets').update(payload).eq('id', swExistingSheetId);
+        error = res.error;
+      } else {
+        // Ficha nova: atual = máximo
+        payload.pv_atual = d.pv;
+        payload.pm_atual = d.pm;
+        payload.sanidade_atual = d.sanidade;
+        const res = await sb.from('coc_sheets').insert(payload);
+        error = res.error;
+      }
 
-    if (error) { showToast('Erro ao salvar ficha: ' + error.message); return; }
+      if (error) {
+        // A ficha continua aberta: nada do que foi digitado se perde
+        showToast(friendlyError(error, 'salvar a ficha') + ' Nada foi perdido: a ficha continua aberta aqui.', 'error');
+        return;
+      }
 
-    showToast('✦ Ficha digital salva com sucesso!');
-    closeSheetWizard();
-    await loadMyCharacters();
-    if (sheetStore.swViewerReturnCharId) {
-      openSheetViewer(sheetStore.swViewerReturnCharId);
-    }
+      showToast('Ficha salva.', 'success');
+      closeSheetWizard();
+      await loadMyCharacters();
+      if (sheetStore.swViewerReturnCharId) {
+        openSheetViewer(sheetStore.swViewerReturnCharId);
+      }
+    });
   }
