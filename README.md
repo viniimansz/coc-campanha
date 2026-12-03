@@ -54,7 +54,7 @@ Atalhos de teclado (a tecla `?` abre a Ajuda):
 |---|---|
 | Front-end | HTML, CSS e JavaScript puro (módulos ES), empacotado com **Vite** |
 | Back-end | **Supabase**: Postgres, Auth (email e senha) e Storage |
-| Segurança | Row Level Security em todas as tabelas, upload restrito à pasta do próprio usuário, textos escapados antes de entrar no HTML |
+| Segurança | Row Level Security em todas as tabelas, upload restrito à pasta do próprio usuário, textos escapados antes de entrar no HTML, cabeçalhos de segurança (`vercel.json`) e limites de uso no banco (ver **Segurança** abaixo) |
 | Hospedagem | **Vercel** (publica sozinho a cada push na `main`) |
 
 ## Estrutura
@@ -76,6 +76,7 @@ src/
   guardian/                painel do mestre
   tutorial/                tour guiado
 supabase/migrations/       esquema do banco, regras de acesso e correções
+vercel.json                cabeçalhos de segurança (CSP, anti-clickjacking etc.)
 ```
 
 ## Rodando localmente
@@ -96,10 +97,35 @@ O esquema completo está em `supabase/migrations/`:
 - `0002_seguranca.sql`: fecha brechas de permissão (upload de arquivos por qualquer pessoa, criação de notas sem ser o Guardião e leitura dos dados sem login)
 - `0003_ocupacoes_guia.sql`: tira a trava que só deixava a ficha usar as 22 ocupações antigas. Rode no **SQL Editor** do Supabase. Sem ela o site funciona, mas a ficha é salva sem o vínculo com a ocupação (o nome fica guardado dentro da própria ficha)
 
+- `0004_limites_e_taxa.sql`: tetos de tamanho nos campos e no JSON da ficha, bucket só com JPG/PNG/WebP/GIF/PDF de até 10 MB, cota de 200 MB por conta, limite de escritas por minuto, e-mail do dono gravado pelo banco. Também conserta o bug que impedia quem tinha 10 investigadores de salvar alterações. Rode no **SQL Editor**; pode rodar de novo sem problema
+
 As regras da ficha (ocupações, perícias, armas, fórmulas) ficam no código, em `src/sheet/`, e não nas tabelas `occupations_reference` e `skills_reference`, que o site não lê mais. Para corrigir um valor, edite `src/sheet/data/*.js`.
+
+## Segurança
+
+**O que dá para ver no navegador.** Tudo que vai para o navegador é público. O site só usa a URL do projeto e a chave `sb_publishable_…` do Supabase (em `src/lib/supabaseClient.js`), que foi feita para ficar à vista: quem protege os dados são as regras de RLS do banco. Não há variáveis de ambiente no código (o Vite só põe no pacote as que começam com `VITE_`, e o projeto não usa nenhuma). **Nunca** coloque a chave `service_role` / `sb_secret_…` no código nem em variável `VITE_*` na Vercel: ela ignora o RLS. Se uma dessas chaves já apareceu em algum commit, troque-a no painel do Supabase (Project Settings > API Keys).
+
+**O que o código faz**
+
+- Todo texto de usuário entra no HTML por `esc()`/`jsArg()`; endereços de imagem e PDF passam por `safeUrl()`, que só aceita o Storage deste projeto (ou `data:image`)
+- `vercel.json` manda cabeçalhos de segurança: Content-Security-Policy (só carrega scripts do próprio site e só fala com este projeto do Supabase), anti-clickjacking, `nosniff`, Referrer-Policy e Permissions-Policy. A CSP ainda precisa de `'unsafe-inline'` em `script-src` por causa dos `onclick` do HTML; ao trocar tudo por `addEventListener`, dá para tirar
+- Login, cadastro e "Esqueci minha senha" têm limite de tentativas no navegador (`src/auth/auth.js`): 5 senhas erradas em 5 minutos, 3 cadastros e 3 pedidos de link em 10 minutos, e 30 segundos entre dois links. Isso é só conforto e economia da cota de e-mails: quem chama a API direto ignora. O limite que vale é o do servidor (abaixo)
+- Fichas com `pv_max` absurdo não travam mais a tela (a barra de vida desenha no máximo 200 quadradinhos)
+
+**O que o banco faz (migração 0004):** tetos nos campos, bucket com tipos e tamanho fixos, cota por conta, no máximo 240 alterações de ficha, 60 de investigador, 30 de perfil, campanha ou nota por minuto, 5 investigadores novos a cada 10 minutos e 30 envios de arquivo a cada 10 minutos.
+
+**O que só dá para fazer no painel do Supabase**
+
+1. Authentication > Rate Limits: confira os limites de cadastro, login e e-mails por hora (os padrões servem; diminua se quiser)
+2. Authentication > Sign In / Providers: deixe **Confirm email** ligado. Quando todos os jogadores já tiverem conta, desligue **Allow new users to sign up**: sem cadastro aberto, ninguém de fora cria conta nem gasta cota
+3. Authentication > URL Configuration: Site URL e Redirect URLs só com `https://coc-campanha.vercel.app`
+4. Authentication > Attack Protection: ligue o CAPTCHA (Turnstile ou hCaptcha) se o cadastro ficar aberto. Exige também mandar o token no `signUp`/`signInWithPassword`; ainda não está implementado
+5. Authentication > Emails > SMTP: configure um SMTP próprio. O e-mail embutido do Supabase manda pouquíssimas mensagens por hora
+6. Advisors > Security Advisor: rode e confira que não há tabela sem RLS
+7. No e-mail do Guardião (a conta de Gmail que dá acesso ao painel), ative a verificação em duas etapas: quem entrar nessa conta edita qualquer ficha
 
 ## Próximos passos
 
-- Trocar os `onclick` do HTML por `addEventListener`
+- Trocar os `onclick` do HTML por `addEventListener` (e então tirar `'unsafe-inline'` da CSP)
 - Separar o `index.html` em templates por página
 - Configurar um SMTP próprio no Supabase para os emails de recuperação de senha chegarem a todos os jogadores
