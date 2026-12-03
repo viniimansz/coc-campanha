@@ -1,8 +1,7 @@
 import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
-import { GUARDIAN_EMAIL } from '../lib/supabaseClient.js';
 import { loadCampaigns } from '../campaigns/campaigns.js';
-import { esc, safeUrl, jsArg } from '../lib/utils.js';
+import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState } from '../lib/utils.js';
 
 let guardianProfilesById = {};
 
@@ -10,8 +9,14 @@ let guardianProfilesById = {};
 
 export async function loadGuardianPanel() {
     await loadCampaigns();
-    const { data: chars } = await sb.from('characters').select('*');
+    const { data: chars, error } = await sb.from('characters').select('*');
     const container = document.getElementById('guardian-campaigns');
+
+    if (error) {
+      container.innerHTML = emptyState('Não foi possível carregar o painel', friendlyError(error, 'carregar o painel'),
+        '<button class="btn-small primary-small" onclick="loadGuardianPanel()">Tentar de novo</button>');
+      return;
+    }
 
     const userIds = [...new Set((chars || []).map(c => c.user_id).filter(Boolean))];
     guardianProfilesById = {};
@@ -21,7 +26,7 @@ export async function loadGuardianPanel() {
     }
 
     if (!store.allCampaigns.length) {
-      container.innerHTML = '<div class="loading">Nenhuma campanha criada ainda. Crie uma acima.</div>';
+      container.innerHTML = emptyState('Nenhuma campanha criada ainda', 'Use o formulário acima para criar a primeira.');
       return;
     }
 
@@ -29,14 +34,14 @@ export async function loadGuardianPanel() {
     store.allCampaigns.forEach(camp => {
       const campChars = (chars || []).filter(c => c.campaign_id === camp.id);
       html += `
-        <div class="guardian-section-title" style="display:flex; align-items:center; justify-content:space-between; gap:0.8rem;">
-          <span>${esc(camp.name)} <span style="font-family:'Cormorant Garamond', serif; font-style:italic; font-size:0.8rem; color:var(--parchment-darker)">(${campChars.length} investigador${campChars.length === 1 ? '' : 'es'})</span></span>
-          <button class="btn-small" onclick="openEditCampaignModal(${jsArg(camp.id)})" style="flex-shrink:0;">✎ Editar Campanha</button>
+        <div class="guardian-section-title guardian-section-row">
+          <span>${esc(camp.name)} <span class="guardian-count">(${campChars.length} investigador${campChars.length === 1 ? '' : 'es'})</span></span>
+          <button class="btn-small" onclick="openEditCampaignModal(${jsArg(camp.id)})">Editar campanha</button>
         </div>
         <div class="guardian-grid">
       `;
       if (campChars.length === 0) {
-        html += '<div class="loading" style="font-size:0.9rem; padding:1rem">Nenhum personagem nesta campanha ainda.</div>';
+        html += emptyState('Nenhum investigador nesta campanha', 'Use o seletor de campanha em um investigador abaixo para trazê-lo para cá.');
       } else {
         html += campChars.map(c => playerCardHtml(c)).join('');
       }
@@ -46,7 +51,7 @@ export async function loadGuardianPanel() {
     const unassigned = (chars || []).filter(c => !c.campaign_id);
     if (unassigned.length > 0) {
       html += `
-        <div class="guardian-section-title">Sem Campanha <span style="font-family:'Cormorant Garamond', serif; font-style:italic; font-size:0.8rem; color:var(--parchment-darker)">(${unassigned.length})</span></div>
+        <div class="guardian-section-title">Sem campanha <span class="guardian-count">(${unassigned.length})</span></div>
         <div class="guardian-grid">
           ${unassigned.map(c => playerCardHtml(c)).join('')}
         </div>
@@ -60,24 +65,25 @@ export function playerCardHtml(c) {
     const prof = guardianProfilesById[c.user_id];
     const playerLabel = prof && prof.display_name
       ? (prof.nickname ? `${prof.display_name} (@${prof.nickname})` : prof.display_name)
-      : (c.user_email ? c.user_email.split('@')[0] : 'desconhecido');
-    const campaignOptions = ['<option value="">— Sem campanha —</option>']
+      : (c.user_email ? c.user_email.split('@')[0] : 'jogador desconhecido');
+    const campaignOptions = ['<option value="">Sem campanha</option>']
       .concat(store.allCampaigns.map(camp => `<option value="${esc(camp.id)}" ${camp.id === c.campaign_id ? 'selected' : ''}>${esc(camp.name)}</option>`))
       .join('');
     return `
-      <div class="player-card">
-        <div onclick="openPlayerModal(${jsArg(c)})" style="cursor:pointer;">
-          ${c.avatar_url ? `<img class="player-card-img" src="${esc(safeUrl(c.avatar_url))}" />` : `<div class="player-card-img-placeholder">👤</div>`}
+      <div class="player-card" data-search="${esc((c.name || '') + ' ' + playerLabel + ' ' + (c.occupation || ''))}">
+        <div onclick="openPlayerModal(${jsArg(c)})" aria-label="Ver os dados de ${esc(c.name || 'investigador sem nome')}">
+          ${c.avatar_url ? `<img class="player-card-img" src="${esc(safeUrl(c.avatar_url))}" alt="" />` : `<div class="player-card-img-placeholder" aria-hidden="true">👤</div>`}
         </div>
         <div class="player-card-body">
-          <div class="player-card-owner">🧑 ${esc(playerLabel)}</div>
+          <div class="player-card-owner">Jogador: ${esc(playerLabel)}</div>
           <div class="player-card-name">${esc(c.name || '(sem nome)')}</div>
           <div class="player-card-occupation">${esc(c.occupation || '—')}</div>
-          <select class="player-card-campaign-select" onclick="event.stopPropagation()" onchange="assignToCampaign(${jsArg(c.id)}, this.value)">
+          <label class="visually-hidden" for="assign-${esc(c.id)}">Campanha de ${esc(c.name || 'investigador')}</label>
+          <select id="assign-${esc(c.id)}" class="player-card-campaign-select" onchange="assignToCampaign(${jsArg(c.id)}, this.value)">
             ${campaignOptions}
           </select>
           <div class="player-card-actions">
-            ${c.ficha_url ? `<button class="btn-small primary-small" onclick="event.stopPropagation(); window.open(${jsArg(safeUrl(c.ficha_url))}, '_blank')">Ver Ficha</button>` : '<span style="font-size:0.7rem; opacity:0.6;">Sem ficha</span>'}
+            ${c.ficha_url ? `<button class="btn-small primary-small" onclick="window.open(${jsArg(safeUrl(c.ficha_url))}, '_blank', 'noopener')">Ver ficha em PDF</button>` : '<span class="guardian-nosheet">Sem ficha em PDF</span>'}
           </div>
         </div>
       </div>
@@ -85,25 +91,25 @@ export function playerCardHtml(c) {
   }
 
 export async function assignToCampaign(charId, campaignId) {
+    const camp = store.allCampaigns.find(c => c.id === campaignId);
     const { error } = await sb.from('characters').update({ campaign_id: campaignId || null }).eq('id', charId);
-    if (error) { showToast('Erro: ' + error.message); return; }
-    showToast(campaignId ? '✦ Personagem movido!' : 'Personagem removido da campanha.');
+    if (error) { showToast(friendlyError(error, 'mover o investigador'), 'error'); loadGuardianPanel(); return; }
+    showToast(camp ? `Investigador movido para “${camp.name}”.` : 'Investigador tirado da campanha.', 'success');
     loadGuardianPanel();
   }
 
 export function openPlayerModal(char) {
     document.querySelector('#player-modal .modal').classList.remove('modal--profile');
     document.getElementById('modal-player-name').textContent = char.name || 'Investigador';
+    const rows = [
+      ['E-mail', char.user_email], ['Ocupação', char.occupation], ['Idade', char.age],
+      ['Gênero', char.gender], ['Naturalidade', char.birthplace], ['Residência', char.residence],
+    ];
     document.getElementById('modal-content').innerHTML = `
-      <table style="width:100%; border-collapse:collapse; font-family: 'EB Garamond', serif; font-size:1rem; color: var(--ink-faded);">
-        <tr><td style="padding:0.3rem 0; font-family:'Cormorant Garamond', serif; font-size:0.7rem; color:var(--ink-light); text-transform:uppercase; width:40%">Email</td><td>${esc(char.user_email || '—')}</td></tr>
-        <tr><td style="padding:0.3rem 0; font-family:'Cormorant Garamond', serif; font-size:0.7rem; color:var(--ink-light); text-transform:uppercase;">Ocupação</td><td>${esc(char.occupation || '—')}</td></tr>
-        <tr><td style="padding:0.3rem 0; font-family:'Cormorant Garamond', serif; font-size:0.7rem; color:var(--ink-light); text-transform:uppercase;">Idade</td><td>${esc(char.age || '—')}</td></tr>
-        <tr><td style="padding:0.3rem 0; font-family:'Cormorant Garamond', serif; font-size:0.7rem; color:var(--ink-light); text-transform:uppercase;">Gênero</td><td>${esc(char.gender || '—')}</td></tr>
-        <tr><td style="padding:0.3rem 0; font-family:'Cormorant Garamond', serif; font-size:0.7rem; color:var(--ink-light); text-transform:uppercase;">Naturalidade</td><td>${esc(char.birthplace || '—')}</td></tr>
-        <tr><td style="padding:0.3rem 0; font-family:'Cormorant Garamond', serif; font-size:0.7rem; color:var(--ink-light); text-transform:uppercase;">Residência</td><td>${esc(char.residence || '—')}</td></tr>
-      </table>
-      ${char.ficha_url ? `<div style="margin-top:1.5rem"><button class="btn-small primary-small" onclick="window.open(${jsArg(safeUrl(char.ficha_url))}, '_blank')">📄 Abrir Ficha PDF</button></div>` : ''}
+      <dl class="detail-list">
+        ${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v || '—')}</dd>`).join('')}
+      </dl>
+      ${char.ficha_url ? `<div class="detail-actions"><button class="btn-small primary-small" onclick="window.open(${jsArg(safeUrl(char.ficha_url))}, '_blank', 'noopener')">Abrir ficha em PDF</button></div>` : ''}
     `;
     document.getElementById('player-modal').classList.add('open');
   }
