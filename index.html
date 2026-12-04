@@ -696,7 +696,10 @@
         <span class="sv-tab active" id="sv-tab-1" onclick="switchViewerTab(1)">Ficha</span>
         <span class="sv-tab" id="sv-tab-2" onclick="switchViewerTab(2)">Antecedentes</span>
       </div>
-      <button class="btn-small primary-small" id="sv-edit-btn" onclick="openSheetWizard()">Editar ficha</button>
+      <div class="sv-topbar-actions">
+        <button class="btn-small" id="sv-download-btn" onclick="openDownloadModal()" aria-haspopup="dialog">Baixar ficha</button>
+        <button class="btn-small primary-small" id="sv-edit-btn" onclick="openSheetWizard()">Editar ficha</button>
+      </div>
     </div>
     <p class="sv-owner-note" id="sv-owner-note" role="note" hidden></p>
 
@@ -706,6 +709,7 @@
         <div class="sv-header-field"><label>Nome</label><div id="sv-name" class="sv-header-value">—</div></div>
         <div class="sv-header-field"><label>Ocupação</label><div id="sv-occupation" class="sv-header-value">—</div></div>
         <div class="sv-header-field small"><label>Idade</label><div id="sv-age" class="sv-header-value">—</div></div>
+        <div class="sv-header-field birth"><label>Nascimento</label><div id="sv-birth" class="sv-header-value">—</div></div>
       </div>
 
       <div class="sv-attrs-row" id="sv-attrs-row"></div>
@@ -754,6 +758,26 @@
       <div class="sv-companions-grid" id="sv-companions-grid"></div>
       <button class="btn-small" id="sv-companion-add-btn" onclick="openAddCompanionModal()">+ Adicionar companheiro</button>
     </div>
+  </div>
+</div>
+
+<!-- MODAL: BAIXAR FICHA (PDF ou Word) -->
+<div class="modal-overlay" id="download-modal">
+  <div class="modal" style="max-width:520px" role="dialog" aria-modal="true" aria-labelledby="download-modal-title" aria-describedby="download-modal-desc">
+    <button class="modal-close" onclick="closeDownloadModal()" aria-label="Fechar">✕</button>
+    <h2 class="modal-title" id="download-modal-title">Baixar ficha</h2>
+    <p class="modal-confirm-text" id="download-modal-desc">Guarde uma cópia da ficha no seu computador. É só uma cópia para consulta: ela não acompanha as mudanças feitas depois no site.</p>
+    <div class="dl-options">
+      <button type="button" class="dl-option" id="dl-pdf-btn" onclick="downloadSheetFile('pdf')">
+        <span class="dl-title">PDF</span>
+        <span class="dl-desc">Para ler e imprimir, com a mesma aparência em qualquer aparelho. Recomendado.</span>
+      </button>
+      <button type="button" class="dl-option" id="dl-docx-btn" onclick="downloadSheetFile('docx')">
+        <span class="dl-title">Word (.docx)</span>
+        <span class="dl-desc">Para abrir no Word e poder mexer no texto depois.</span>
+      </button>
+    </div>
+    <p class="dl-status" id="dl-status" role="status" aria-live="polite"></p>
   </div>
 </div>
 
