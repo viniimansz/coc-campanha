@@ -8,6 +8,7 @@ import * as R from './coc7e.js';
 import { WEAPONS } from './data/weapons.js';
 import { occupationBlurb } from './data/occupationBlurbs.js';
 import { skillInfoButton, skillInfoPanel } from './skillInfo.js';
+import { registrarRolagem } from '../dice/rollLog.js';
 import { FAMILIES, allChoosableSkills, getFamily, parseKey, skillBaseValue, skillDef, skillKey, skillName } from './data/skills.js';
 
 // ============================================================
@@ -16,7 +17,7 @@ import { FAMILIES, allChoosableSkills, getFamily, parseKey, skillBaseValue, skil
 // ============================================================
 
 const SW_STEP_META = {
-  1: { title: 'Atributos', sub: 'Role os dados, informe a idade e veja os números finais do investigador.' },
+  1: { title: 'Atributos', sub: 'Role os dados, informe a idade e veja os números finais do investigador. As rolagens ficam registradas para o Guardião.' },
   2: { title: 'Ocupação', sub: 'Escolha a profissão do investigador. Ela define as perícias treinadas e o Nível de Crédito.' },
   3: { title: 'Perícias', sub: 'Distribua os pontos de ocupação, o Nível de Crédito e os pontos pessoais.' },
   4: { title: 'Combate', sub: 'Escolha as armas do investigador. Os valores de ataque são calculados pelas perícias.' },
@@ -390,6 +391,11 @@ function renderRollControls() {
   $('sw-roll-controls').innerHTML = html;
 }
 
+// As rolagens da criação também vão para o histórico do Guardião (em nome do investigador que está sendo montado)
+function logCriacao(titulo, detalhe, resultado) {
+  registrarRolagem({ origem: 'criacao', titulo, detalhe, resultado, characterId: swEditingSheetCharId || null });
+}
+
 function newChip(value, formula) {
   return { id: 'c' + Date.now() + '_' + Math.random().toString(36).slice(2), value, formula, used: false };
 }
@@ -402,6 +408,7 @@ export function rollAllAttributes() {
   swSelectedChipId = null;
   renderAttributeStep();
   showToast('Atributos rolados. Se não gostar, role de novo.', 'success');
+  logCriacao('Atributos', R.ATTRS.map((k) => `${R.ATTR_ABBR[k]} ${swState.base[k]}`).join(' · '));
 }
 
 // Opção 3 do livro: 5 rolagens de 3d6×5 e 3 de 2d6+6×5, colocadas onde o jogador quiser
@@ -413,6 +420,8 @@ export function rollPoolForChoice() {
   swSelectedChipId = null;
   renderPool();
   refreshAttrDerived();
+  const pool = swState.rolledPool;
+  logCriacao('Valores para distribuir', `3d6×5: ${pool.slice(0, 5).map((c) => c.value).join(', ')} · 2d6+6×5: ${pool.slice(5).map((c) => c.value).join(', ')}`);
 }
 
 export function loadQuickValues() {
@@ -587,6 +596,7 @@ export function rollEduChecks() {
   if (!band || swState.base.educacao === null) return;
   swState.adj.eduChecks = Array.from({ length: band.eduChecks }, () => ({ roll: R.rollD100(), d10: R.rollD10() }));
   refreshAttrDerived();
+  logCriacao('Melhoria de EDU', `EDU ${swState.base.educacao}: ${swState.adj.eduChecks.map((c) => `d100 ${c.roll}, d10 ${c.d10}`).join(' · ')}`);
 }
 
 function renderLuckPanel() {
@@ -612,6 +622,7 @@ export function rollLuck() {
   swState.sorte = Math.max(...rolls);
   renderLuckPanel();
   renderDerivedPreview();
+  logCriacao('Sorte (3d6×5)', rolls.length > 1 ? `${rolls.join(' e ')}, vale a maior` : null, swState.sorte);
 }
 
 export function setLuckManual(value) {
