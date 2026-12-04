@@ -3334,3 +3334,29 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 @media (forced-colors: active) {
   .dice-fab, .dice-face, .dice-stepper, .dice-tray { border: 1px solid ButtonText; }
 }
+
+/* ---------- Descrição das perícias: botão "?" ao lado do nome e texto que abre embaixo ---------- */
+.skill-info-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.65rem; height: 1.65rem; min-width: 1.65rem; margin-left: 0.4rem; padding: 0;
+  border: 1px solid var(--border-strong, var(--border)); border-radius: 50%;
+  background: transparent; color: var(--teal);
+  font-family: var(--font-body); font-size: 0.85rem; font-weight: 700; line-height: 1;
+  cursor: pointer; vertical-align: middle;
+}
+.skill-info-btn:hover, .skill-info-btn[aria-expanded="true"] { background: var(--surface-3); color: var(--text-primary); }
+.skill-info-btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.skill-info-text {
+  flex: 1 1 100%; margin: 0.15rem 0 0.25rem; padding: 0.55rem 0.8rem;
+  border-left: 3px solid var(--teal); background: var(--surface-2); color: var(--text-primary);
+  font-family: var(--font-body); font-size: 0.95rem; line-height: 1.55; overflow-wrap: anywhere;
+}
+.skill-info-text[hidden] { display: none !important; }
+.sv-skill-cell.info-open { flex-wrap: wrap; grid-column: 1 / -1; }
+@media (pointer: coarse) {
+  .skill-info-btn { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; font-size: 1rem; }
+}
+@media (forced-colors: active) {
+  .skill-info-btn { border-color: ButtonText; color: ButtonText; }
+  .skill-info-text { border-left-color: ButtonText; }
+}
