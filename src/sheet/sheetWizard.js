@@ -7,6 +7,7 @@ import { openSheetViewer } from './sheetViewer.js';
 import * as R from './coc7e.js';
 import { WEAPONS } from './data/weapons.js';
 import { TIERS, isInReach, isRestricted, rowPrice, sumPrices, weaponPrice, weaponTier } from './weaponRules.js';
+import { weaponArtId, weaponArtSvg } from './data/weaponArt.js';
 import { occupationBlurb } from './data/occupationBlurbs.js';
 import { skillInfoButton, skillInfoPanel } from './skillInfo.js';
 import { registrarRolagem } from '../dice/rollLog.js';
@@ -1158,10 +1159,13 @@ function weaponItemHtml(e) {
     e.trained ? '<span class="sw-tag sw-tag-skill">Perícia treinada</span>' : '',
   ].join('');
   const spoken = [`Adicionar ${w.name}`, priceTxt && `custa ${priceTxt}`, t.label, price.rare && price.kind === 'price' && 'rara', e.restricted && 'uso restrito, o Guardião decide', e.trained && 'perícia treinada'].filter(Boolean).join('. ');
-  return `<button type="button" class="sw-wc-item" onclick="addCatalogWeapon(${jsArg(w.id)})" aria-label="${esc(spoken)}">
-      <span class="sw-wc-name">${esc(w.name)}</span>
-      <span class="sw-wc-meta">${esc(damageText(w.damage))} • ${esc(skillTxt)}</span>
-      <span class="sw-wc-tags">${tags}</span></button>`;
+  return `<button type="button" class="sw-wc-item has-art" onclick="addCatalogWeapon(${jsArg(w.id)})" aria-label="${esc(spoken)}">
+      ${weaponArtSvg(w.id, 'weapon-art-sm')}
+      <span class="sw-wc-body">
+        <span class="sw-wc-name">${esc(w.name)}</span>
+        <span class="sw-wc-meta">${esc(damageText(w.damage))} • ${esc(skillTxt)}</span>
+        <span class="sw-wc-tags">${tags}</span>
+      </span></button>`;
 }
 
 // Do mais indicado para o menos: perícia treinada, cabe no bolso, depois o mais barato
@@ -1303,6 +1307,7 @@ function renderWeaponList() {
   $('sw-weapons-list').innerHTML = swState.weapons.map((w, i) => {
     const f = (name) => `sw-w${i}-${name}`;
     const linked = w.skillKey && w.auto !== false;
+    const artId = weaponArtId(w);
     const p = rowPrice(w, swState.era, WEAPON_BY_ID);
     const costNote = p && p.kind === 'price' ? ` Custo na época: ${p.text}${p.rare ? ' (arma rara)' : ''}.` : (p && p.kind === 'rare' ? ' Arma rara: o Guardião decide.' : (p && p.kind === 'nd' ? ' Não disponível para compra (N/D): só com o Guardião.' : ''));
     const skillNote = w.skillKey ? `${linked ? 'Usa' : 'Perícia da arma:'} ${skillName(w.skillKey)} (${totalOf(w.skillKey)}%).${linked ? ' O valor acompanha a perícia.' : ' Valor digitado à mão.'}` : '';
@@ -1318,7 +1323,7 @@ function renderWeaponList() {
       <div><label for="${f('mun')}">Munição</label><input id="${f('mun')}" type="text" value="${esc(w.municao || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'municao', this.value)" /></div>
       <div><label for="${f('def')}">Defeito</label><input id="${f('def')}" type="text" value="${esc(w.defeito || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'defeito', this.value)" /></div>
       <div class="sw-weapon-remove-wrap"><button class="sw-custom-skill-remove" aria-label="Remover a arma ${esc(w.name || (i + 1))}" title="Remover arma" onclick="removeWeaponRow(${jsArg(w.id)})">✕</button></div>
-      ${skillNote || costNote ? `<p class="sw-weapon-note">${esc(skillNote + costNote)}</p>` : ''}
+      ${artId || skillNote || costNote ? `<div class="sw-weapon-foot">${artId ? weaponArtSvg(artId, 'weapon-art-sm') : ''}${skillNote || costNote ? `<p class="sw-weapon-note">${esc(skillNote + costNote)}</p>` : ''}</div>` : ''}
     </div>`;
   }).join('') || '<p class="sv-empty">Nenhuma arma adicionada ainda. Escolha uma na lista acima ou crie uma do zero.</p>';
   renderWeaponBudget();
