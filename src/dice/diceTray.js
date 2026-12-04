@@ -1,7 +1,9 @@
 // Rolador de dados: botão redondo no canto inferior direito que abre um painel com d4, d6, d8, d10, d12, d20 e d100,
-// quantidade de dados e bônus somado ao total. É um extra para a mesa: não grava nada e não mexe nas fichas.
+// quantidade de dados e bônus somado ao total. É um extra para a mesa e não mexe nas fichas; cada rolagem
+// só é avisada ao histórico do Guardião (rollLog.js), em segundo plano.
 // A marcação fica no index.html (#dice-root); aqui ficam só o comportamento e o sorteio (lib/dice.js).
 import { DICE_SIDES, randomInt, rollDice } from '../lib/dice.js';
+import { registrarRolagem } from './rollLog.js';
 
 const LIMITS = { count: [1, 20], bonus: [-99, 99] };
 const HISTORY_MAX = 8;
@@ -124,6 +126,12 @@ function rollNow(sides) {
   state.history.unshift(r);
   state.history.length = Math.min(state.history.length, HISTORY_MAX);
   showResult(r);
+  registrarRolagem({
+    origem: 'dados',
+    titulo: formulaText(r.count, r.sides, r.bonus),
+    resultado: r.total,
+    detalhe: r.count > 1 || r.bonus ? `${r.dice.join(', ')}${r.bonus ? ` ${sign(r.bonus)} ${Math.abs(r.bonus)}` : ''}` : null,
+  });
 }
 
 // ---------- Abrir e fechar ----------

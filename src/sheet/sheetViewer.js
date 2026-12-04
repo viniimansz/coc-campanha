@@ -7,6 +7,7 @@ import { openSheetWizard } from './sheetWizard.js';
 import { findOccupation, rollD100, skillTestOutcome } from './coc7e.js';
 import { SIMPLE_SKILLS, skillDef, skillName, skillBaseValue } from './data/skills.js';
 import { skillInfoButton, skillInfoPanel, skillInfoRowClass } from './skillInfo.js';
+import { registrarRolagem } from '../dice/rollLog.js';
 
 // Quais investigadores já têm ficha digital (para mostrar "Abrir ficha" só onde ela existe)
 export async function fetchCharIdsWithSheet(charIds) {
@@ -394,6 +395,7 @@ export function rollSkillTest(skillName, target) {
     const roll = rollD100();
     const result = skillTestOutcome(roll, target);
     showRollResult(skillName, roll, target, result.label, result.cls);
+    registrarRolagem({ origem: 'pericia', titulo: skillName, meta: target, resultado: roll, texto: result.label, nivel: result.cls });
   }
 
 export function showRollResult(skillName, roll, target, resultLabel, resultClass) {
