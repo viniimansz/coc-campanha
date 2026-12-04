@@ -8,6 +8,7 @@ import { findOccupation, rollD100, skillTestOutcome } from './coc7e.js';
 import { SIMPLE_SKILLS, skillDef, skillName, skillBaseValue } from './data/skills.js';
 import { skillInfoButton, skillInfoPanel, skillInfoRowClass } from './skillInfo.js';
 import { weaponArtId, weaponArtSvg, unarmedArtSvg } from './data/weaponArt.js';
+import { formatBirthDate } from './birth.js';
 import { registrarRolagem } from '../dice/rollLog.js';
 
 // Quais investigadores já têm ficha digital (para mostrar "Abrir ficha" só onde ela existe)
@@ -110,6 +111,7 @@ export function renderViewerPage1(char, sheet) {
     const occName = occ ? occ.name : (sheet.raw_skill_allocation?.occupation?.name || (char && char.occupation) || '—');
     document.getElementById('sv-occupation').textContent = occName;
     document.getElementById('sv-age').textContent = (char && char.age) || '—';
+    document.getElementById('sv-birth').textContent = formatBirthDate(sheet.antecedentes && sheet.antecedentes.data_nascimento) || '—';
 
     const attrs = [
       ['FOR', sheet.forca, 'Força'], ['CON', sheet.constituicao, 'Constituição'], ['TAM', sheet.tamanho, 'Tamanho'], ['DES', sheet.destreza, 'Destreza'],
@@ -350,7 +352,7 @@ function canonicalKey(k) { const d = skillDef(k); return d ? d.key : k; }
 
 // Perícias que aparecem na ficha: todas as comuns (valor guardado ou base) + as especializações que a pessoa tem.
 // Lutar (Briga) e Armas de Fogo (Pistolas, Rifles/Espingardas) aparecem sempre, como na ficha impressa.
-function sheetSkillRows(sheet) {
+export function sheetSkillRows(sheet) {
   const attrs = { destreza: sheet.destreza, educacao: sheet.educacao };
   const stored = {};
   Object.entries(sheet.skills || {}).forEach(([k, v]) => { stored[canonicalKey(k)] = v; });
@@ -372,7 +374,7 @@ function sheetSkillRows(sheet) {
   return rows.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
-function checkedKeys(sheet) {
+export function checkedKeys(sheet) {
   return (sheet.checked_skills || []).map(canonicalKey);
 }
 

@@ -8,6 +8,7 @@ import * as R from './coc7e.js';
 import { WEAPONS } from './data/weapons.js';
 import { TIERS, isInReach, isRestricted, rowPrice, sumPrices, weaponPrice, weaponTier } from './weaponRules.js';
 import { weaponArtId, weaponArtSvg } from './data/weaponArt.js';
+import { BIRTH_MAX_YEAR, BIRTH_MIN_YEAR, normalizeBirthDate } from './birth.js';
 import { occupationBlurb } from './data/occupationBlurbs.js';
 import { skillInfoButton, skillInfoPanel } from './skillInfo.js';
 import { registrarRolagem } from '../dice/rollLog.js';
@@ -46,7 +47,7 @@ let weaponView = { mode: 'reach' }; // catálogo de armas: 'reach' (ao meu alcan
 
 function newState() {
   return {
-    era: '1920s', age: null, method: 'dados', ageAuto: true,
+    era: '1920s', age: null, birthDate: '', method: 'dados', ageAuto: true,
     base: Object.fromEntries(R.ATTRS.map((k) => [k, null])),
     rolledPool: [],
     adj: { deduct: {}, eduChecks: [] },
@@ -180,6 +181,7 @@ function loadExistingSheet(e) {
   s.equipment = e.equipment || '';
   s.backstory = e.backstory || '';
   s.antecedentes = e.antecedentes || {};
+  s.birthDate = normalizeBirthDate(s.antecedentes.data_nascimento);
   s.dinheiro = e.dinheiro || {};
   s.dinheiroAuto = !(s.dinheiro.nivel_gastos || s.dinheiro.dinheiro || s.dinheiro.patrimonio);
   s.nivelCredito = e.nivel_credito || 0;
@@ -341,6 +343,11 @@ function renderBasics() {
         <small class="sw-hint">A idade ajusta os atributos sozinha, como manda o livro.</small>
       </div>
       <div class="form-group">
+        <label class="form-label" for="sw-birth">Data de nascimento</label>
+        <input id="sw-birth" type="date" class="form-input" min="${BIRTH_MIN_YEAR}-01-01" max="${BIRTH_MAX_YEAR}-12-31" value="${esc(s.birthDate || '')}" oninput="setBirthDate(this.value)" />
+        <small class="sw-hint">Opcional. Aparece na ficha e nos arquivos de PDF e Word. Não muda nenhum cálculo.</small>
+      </div>
+      <div class="form-group">
         <label class="form-label" for="sw-method">Como definir os atributos</label>
         <select id="sw-method" class="form-input" onchange="setAttrMethod(this.value)">
           ${Object.entries(METHODS).map(([v, l]) => `<option value="${v}" ${s.method === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -372,6 +379,11 @@ export function setAge(value) {
   const n = value === '' ? null : parseInt(value, 10);
   swState.age = Number.isFinite(n) ? n : null;
   refreshAttrDerived();
+}
+
+// A data não entra em nenhuma conta: só é guardada. Um valor incompleto ou impossível vira "sem data".
+export function setBirthDate(value) {
+  swState.birthDate = normalizeBirthDate(value);
 }
 
 export function setAttrMethod(value) {
@@ -1415,6 +1427,7 @@ export async function finalizeSheet() {
     pessoas_significativas: $('ante-pessoas').value, fobias_manias: $('ante-fobias').value,
     locais_importantes: $('ante-locais').value, tomos_artefatos: $('ante-tomos').value,
     pertences_queridos: $('ante-pertences').value, encontros_estranhos: $('ante-encontros').value,
+    data_nascimento: normalizeBirthDate(s.birthDate),
   };
   s.dinheiro = { nivel_gastos: $('ante-nivel-gastos').value, dinheiro: $('ante-dinheiro').value, patrimonio: $('ante-patrimonio').value };
   s.nivelCredito = Math.max(0, Math.min(99, s.creditPoints || 0));
