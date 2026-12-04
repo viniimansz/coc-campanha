@@ -14,6 +14,7 @@ let guardianAccounts = [];            // contas cadastradas (função guardiao_l
 export async function loadGuardianPanel() {
     loadGuardianAccounts(); // a lista de contas carrega ao lado, sem travar o resto do painel
     await loadCampaigns();
+    loadGuardianRolls();    // o histórico de rolagens também (precisa das campanhas já carregadas, para o filtro)
     const { data: chars, error } = await sb.from('characters').select('*');
     const container = document.getElementById('guardian-campaigns');
 
@@ -133,6 +134,155 @@ export function openPlayerModal(char) {
   }
 
 export function closeModal() { document.getElementById('player-modal').classList.remove('open'); }
+
+// ---------- Histórico de rolagens (tabela public.rolagens, migração 0006; o banco só entrega tudo ao Guardião) ----------
+
+const ROLLS_PAGE = 40;
+const ROLL_KINDS = { dados: 'Dados livres', pericia: 'Teste de perícia', criacao: 'Criação de ficha' };
+let guardianRolls = [];       // linhas já mostradas, da mais nova para a mais antiga
+let guardianRollsTotal = 0;
+let guardianRollsPeople = {}; // user_id -> nome para mostrar
+let guardianRollsSeq = 0;     // descarta respostas antigas quando o filtro muda no meio do carregamento
+
+const rollField = (id) => document.getElementById(id);
+
+function personLabel(p) {
+    if (!p) return '';
+    if (p.display_name) return p.nickname ? `${p.display_name} (@${String(p.nickname).replace(/^@/, '')})` : p.display_name;
+    return '';
+  }
+
+function rollWho(r) {
+    return guardianRollsPeople[r.user_id] || (r.user_email ? r.user_email.split('@')[0] : 'jogador desconhecido');
+  }
+
+function rollWhen(iso, full) {
+    const d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d)) return '—';
+    return full
+      ? d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  }
+
+// Refaz as opções de um filtro sem perder a escolha atual (se ela ainda existir)
+function fillRollSelect(id, firstLabel, options, extra) {
+    const sel = rollField(id);
+    if (!sel) return;
+    const keep = sel.value;
+    sel.innerHTML = `<option value="">${esc(firstLabel)}</option>` + (extra || '')
+      + options.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('');
+    sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+  }
+
+async function loadRollFilters() {
+    const { data: profs } = await sb.from('profiles').select('user_id, nickname, display_name').limit(1000);
+    guardianRollsPeople = {};
+    (profs || []).forEach(p => { const label = personLabel(p); if (label) guardianRollsPeople[p.user_id] = label; });
+    const myId = store.currentUser && store.currentUser.id;
+    const people = Object.entries(guardianRollsPeople)
+      .map(([id, label]) => [id, id === myId ? `${label} (você)` : label])
+      .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    fillRollSelect('guardian-rolls-player', 'Todos os jogadores', people);
+    fillRollSelect('guardian-rolls-campaign', 'Todas as campanhas',
+      store.allCampaigns.map(c => [c.id, c.name || 'Campanha sem nome']),
+      '<option value="_none">Sem campanha</option>');
+  }
+
+function rollsQuery(from) {
+    let q = sb.from('rolagens').select('*', { count: 'exact' })
+      .order('created_at', { ascending: false }).range(from, from + ROLLS_PAGE - 1);
+    const myId = store.currentUser && store.currentUser.id;
+    const player = rollField('guardian-rolls-player').value;
+    const camp = rollField('guardian-rolls-campaign').value;
+    const kind = rollField('guardian-rolls-kind').value;
+    if (player) q = q.eq('user_id', player);
+    else if (!rollField('guardian-rolls-mine').checked && myId) q = q.neq('user_id', myId); // as rolagens do próprio Guardião ficam de fora, a menos que peça
+    if (camp === '_none') q = q.is('campaign_id', null); else if (camp) q = q.eq('campaign_id', camp);
+    if (kind) q = q.eq('origem', kind);
+    return q;
+  }
+
+function rollRowHtml(r) {
+    const camp = r.campaign_id ? store.allCampaigns.find(c => c.id === r.campaign_id) : null;
+    const where = [rollWho(r), r.character_name, camp && camp.name].filter(Boolean).map(esc).join(' · ');
+    const hasNum = r.resultado !== null && r.resultado !== undefined;
+    const level = ['crit', 'good', 'fail'].includes(r.nivel) ? r.nivel : '';
+    return `
+      <div class="roll-row ${level}">
+        <div class="roll-num" ${hasNum ? `aria-label="Resultado: ${esc(r.resultado)}"` : 'aria-hidden="true"'}>${hasNum ? esc(r.resultado) : '🎲'}</div>
+        <div class="roll-main">
+          <div class="roll-title">${esc(r.titulo)}${r.meta !== null && r.meta !== undefined ? ` <span class="roll-meta">(meta ${esc(r.meta)}%)</span>` : ''}</div>
+          ${r.detalhe ? `<div class="roll-detail">${esc(r.detalhe)}</div>` : ''}
+          <div class="roll-who">${where}</div>
+        </div>
+        <div class="roll-side">
+          ${r.texto ? `<span class="roll-outcome">${esc(r.texto)}</span>` : ''}
+          <span class="roll-kind">${esc(ROLL_KINDS[r.origem] || r.origem)}</span>
+          <time datetime="${esc(r.created_at)}" title="${esc(rollWhen(r.created_at, true))}">${esc(rollWhen(r.created_at))}</time>
+        </div>
+      </div>`;
+  }
+
+function renderGuardianRolls() {
+    const box = rollField('guardian-rolls');
+    const count = rollField('guardian-rolls-count');
+    const more = rollField('guardian-rolls-more');
+    if (count) count.textContent = guardianRollsTotal ? `(${guardianRollsTotal})` : '';
+    if (more) more.hidden = guardianRolls.length >= guardianRollsTotal;
+    if (!guardianRolls.length) {
+      const filtered = ['guardian-rolls-player', 'guardian-rolls-campaign', 'guardian-rolls-kind'].some(id => rollField(id).value)
+        || rollField('guardian-rolls-mine').checked;
+      box.innerHTML = filtered
+        ? emptyState('Nenhuma rolagem com esses filtros', 'Mude o jogador, a campanha ou o tipo para ver mais.')
+        : emptyState('Nenhuma rolagem registrada ainda', 'Quando um jogador rolar dados, fizer um teste de perícia ou rolar os atributos pelo site, aparece aqui.');
+      return;
+    }
+    box.innerHTML = guardianRolls.map(rollRowHtml).join('');
+  }
+
+function showRollsError(error) {
+    const box = rollField('guardian-rolls');
+    rollField('guardian-rolls-count').textContent = '';
+    rollField('guardian-rolls-more').hidden = true;
+    // PGRST205 / 42P01: a tabela ainda não existe no banco (a migração 0006 não foi rodada)
+    box.innerHTML = error.code === 'PGRST205' || error.code === '42P01'
+      ? emptyState('O histórico de rolagens ainda não está ligado', 'Falta rodar a migração 0006 no SQL Editor do Supabase. Enquanto isso, as rolagens dos jogadores não ficam guardadas.')
+      : emptyState('Não foi possível carregar as rolagens', friendlyError(error, 'carregar as rolagens'),
+          '<button class="btn-small primary-small" onclick="loadGuardianRolls()">Tentar de novo</button>');
+  }
+
+// reloadFilters = false quando só um filtro mudou (a lista de jogadores e campanhas já está montada)
+export async function loadGuardianRolls(reloadFilters = true) {
+    if (!rollField('guardian-rolls')) return;
+    const seq = ++guardianRollsSeq;
+    const refresh = rollField('guardian-rolls-refresh');
+    if (refresh) refresh.disabled = true;
+    try {
+      if (reloadFilters !== false) await loadRollFilters();
+      const { data, error, count } = await rollsQuery(0);
+      if (seq !== guardianRollsSeq) return;
+      if (error) { guardianRolls = []; guardianRollsTotal = 0; showRollsError(error); return; }
+      guardianRolls = data || [];
+      guardianRollsTotal = count === null || count === undefined ? guardianRolls.length : count;
+      renderGuardianRolls();
+    } finally {
+      if (refresh && seq === guardianRollsSeq) refresh.disabled = false;
+    }
+  }
+
+export async function loadMoreGuardianRolls() {
+    const btn = rollField('guardian-rolls-more');
+    const seq = guardianRollsSeq;
+    await runBusy(btn, 'Carregando…', async () => {
+      const { data, error, count } = await rollsQuery(guardianRolls.length);
+      if (seq !== guardianRollsSeq) return;
+      if (error) { showToast(friendlyError(error, 'carregar mais rolagens'), 'error'); return; }
+      guardianRolls = guardianRolls.concat(data || []);
+      if (count !== null && count !== undefined) guardianRollsTotal = count;
+      if (!(data || []).length) guardianRollsTotal = guardianRolls.length; // nada mais veio: some o botão
+      renderGuardianRolls();
+    });
+  }
 
 // ---------- Contas cadastradas (só o Guardião vê; o banco confere de novo) ----------
 
