@@ -1903,6 +1903,7 @@
   .sv-header-row { display: flex; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
   .sv-header-field { flex: 1; min-width: 150px; }
   .sv-header-field.small { flex: 0 0 80px; }
+  .sv-header-field.birth { flex: 0 1 12rem; }
   .sv-header-field label { font-family: var(--font-cap); font-size: 0.875rem; letter-spacing: 0.01em; color: var(--text-muted); text-transform: none; display: block; margin-bottom: 0.2rem; }
   .sv-header-value { font-family: var(--font-body); font-size: 1.1rem; color: var(--text-primary); border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; }
 
@@ -2199,7 +2200,10 @@
     .sheet-viewer-box { padding: 1rem 0.9rem; }
     .sheet-viewer-topbar { flex-direction: column; align-items: stretch; gap: 0.6rem; }
     .sheet-viewer-tabs { justify-content: center; }
+    .sv-topbar-actions { justify-content: stretch; }
+    .sv-topbar-actions .btn-small { flex: 1 1 auto; }
     .sv-header-row { flex-direction: column; gap: 0.6rem; }
+    .sv-header-row .sv-header-field, .sv-header-row .sv-header-field.small, .sv-header-row .sv-header-field.birth { flex: 0 0 auto; min-width: 0; }
     .sv-attrs-row { grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
     .sv-attr-box { padding: 0.4rem 0.1rem; }
     .sv-vitals-row { flex-direction: column; }
@@ -2637,6 +2641,8 @@ select:focus-visible, summary:focus-visible, [tabindex]:focus-visible, [onclick]
 .modal-close:hover { border-color: var(--teal-light); color: var(--teal-light); }
 .modal-actions { flex-wrap: wrap; }
 #help-modal, #ux-confirm { z-index: 500; }
+/* Janelas que abrem por cima da ficha aberta (250) e do assistente de ficha (260), mas abaixo dos avisos (toast) */
+#download-modal, #add-companion-modal { z-index: 280; }
 #help-modal .modal { max-width: 720px; }
 #ux-confirm .modal { max-width: 460px; }
 
@@ -3456,3 +3462,22 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 @media (forced-colors: active) {
   .weapon-art { background: Canvas; border-color: CanvasText; color: CanvasText; forced-color-adjust: none; --art-bg: Canvas; }
 }
+
+/* ── Baixar ficha (PDF / Word) ── */
+.sv-topbar-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: flex-end; }
+.dl-options { display: grid; gap: 0.75rem; margin: 0 0 1rem; }
+.dl-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem;
+  width: 100%; min-height: 64px; padding: 0.9rem 1.1rem; text-align: left;
+  background: rgba(17,40,45,0.35);
+  border: 1px solid var(--border-bronze);
+  border-radius: 10px;
+  color: var(--text-primary); font-family: var(--font-body); cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.dl-option:hover:not(:disabled) { border-color: var(--teal-light); background: rgba(111,196,178,0.1); }
+.dl-option:disabled { opacity: 0.6; cursor: progress; }
+.dl-title { font-size: 1.125rem; font-weight: 700; color: var(--teal-light); }
+.dl-desc { font-size: 1rem; line-height: 1.4; color: var(--text-secondary); }
+.dl-status { min-height: 1.5rem; margin: 0; font-size: 1rem; color: var(--text-secondary); }
+.dl-status.error { color: var(--danger-text); }

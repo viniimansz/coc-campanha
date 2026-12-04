@@ -16,6 +16,7 @@ import * as Campaigns from './campaigns/campaigns.js';
 import * as Characters from './characters/characters.js';
 import * as SheetWizard from './sheet/sheetWizard.js';
 import * as SheetViewer from './sheet/sheetViewer.js';
+import * as SheetExport from './sheet/export/sheetExport.js';
 import * as SkillInfo from './sheet/skillInfo.js';
 import * as Players from './players/players.js';
 import * as Profile from './profile/profile.js';
@@ -25,7 +26,7 @@ import * as DiceTray from './dice/diceTray.js';
 
 const modules = [
   Utils, UX, App, Auth, Nav, Campaigns, Characters,
-  SheetWizard, SheetViewer, SkillInfo, Players, Profile, Notes, Guardian, DiceTray,
+  SheetWizard, SheetViewer, SheetExport, SkillInfo, Players, Profile, Notes, Guardian, DiceTray,
 ];
 
 for (const mod of modules) {
