@@ -6,6 +6,7 @@ import { sheetStore } from './sheetStore.js';
 import { openSheetViewer } from './sheetViewer.js';
 import * as R from './coc7e.js';
 import { WEAPONS } from './data/weapons.js';
+import { TIERS, isInReach, isRestricted, rowPrice, sumPrices, weaponPrice, weaponTier } from './weaponRules.js';
 import { occupationBlurb } from './data/occupationBlurbs.js';
 import { skillInfoButton, skillInfoPanel } from './skillInfo.js';
 import { registrarRolagem } from '../dice/rollLog.js';
@@ -39,6 +40,8 @@ let swEditingSheetCharId = null;
 let swExistingSheetId = null;
 let swSelectedChipId = null;
 let swPreviewOccId = null; // ocupação com a descrição aberta na etapa 2 (ainda não confirmada)
+const WEAPON_BY_ID = new Map(WEAPONS.map((w) => [w.id, w]));
+let weaponView = { mode: 'reach' }; // catálogo de armas: 'reach' (ao meu alcance) ou 'all' (todas da época)
 
 function newState() {
   return {
@@ -64,11 +67,11 @@ registerDirtyCheck(() => swDirty && document.getElementById('sheet-wizard-overla
 (function watchWizardChanges() {
   const overlay = document.getElementById('sheet-wizard-overlay');
   if (!overlay) return;
-  const onEdit = (e) => { if (!e.target.closest('.search-field')) swDirty = true; };
+  const onEdit = (e) => { if (!e.target.closest('.search-field, .sw-wc-filters')) swDirty = true; };
   overlay.addEventListener('input', onEdit);
   overlay.addEventListener('change', onEdit);
   overlay.addEventListener('click', (e) => {
-    if (e.target.closest('.sw-panel') && !e.target.closest('.form-actions, .search-field, .sw-step')) swDirty = true;
+    if (e.target.closest('.sw-panel') && !e.target.closest('.form-actions, .search-field, .sw-step, .sw-wc-filters, .sw-budget-help')) swDirty = true;
   });
 })();
 
@@ -142,6 +145,9 @@ export async function openSheetWizard() {
   swEditingSheetCharId = store.editingCharId;
   swExistingSheetId = null;
   swState = newState();
+  weaponView = { mode: 'reach' };
+  const trainedBox = $('sw-wf-trained');
+  if (trainedBox) trainedBox.checked = false;
 
   const char = (store.myCharacters || []).find((c) => c.id === store.editingCharId) || null;
   const charAge = parseInt(char && char.age, 10);
@@ -1114,33 +1120,141 @@ function syncWeaponSkills() {
   });
 }
 
+// ---------- Armas coerentes com a ficha e o Nível de Crédito ----------
+const plain = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// Uma arma do catálogo já com preço da época, faixa de dinheiro e se a perícia dela foi treinada (pontos gastos nela)
+function weaponEntry(w, wealth) {
+  const price = weaponPrice(w, swState.era);
+  const tier = weaponTier(price, wealth);
+  const key = weaponSkillKey(w);
+  return {
+    w, key, price, tier,
+    trained: !!key && totalOf(key) > baseOf(key),
+    restricted: isRestricted(w),
+    reach: isInReach(w, price, tier),
+  };
+}
+
+// A ocupação lista Armas de Fogo? Então uma arma de serviço pode vir do ofício (decisão do Guardião)
+function occupationUsesFirearms() {
+  return occSlots().some((s) => s === 'armas_de_fogo' || (s && typeof s === 'object' && s.skill === 'armas_de_fogo'));
+}
+
+export function setWeaponFilter(mode) {
+  weaponView.mode = mode === 'all' ? 'all' : 'reach';
+  renderWeaponCatalog();
+}
+
+function weaponItemHtml(e) {
+  const { w, key, price, tier } = e;
+  const t = TIERS[tier];
+  const priceTxt = price.kind === 'price' ? price.text : '';
+  const skillTxt = key ? `${skillName(key)} ${totalOf(key)}%` : (w.skill.unknown || '—');
+  const tags = [
+    `<span class="sw-tag sw-tag-${t.tone}">${esc(priceTxt ? `${priceTxt} · ${t.short}` : t.short)}</span>`,
+    price.rare && price.kind === 'price' ? '<span class="sw-tag sw-tag-warn">Rara</span>' : '',
+    e.restricted ? '<span class="sw-tag sw-tag-warn">Uso restrito</span>' : '',
+    e.trained ? '<span class="sw-tag sw-tag-skill">Perícia treinada</span>' : '',
+  ].join('');
+  const spoken = [`Adicionar ${w.name}`, priceTxt && `custa ${priceTxt}`, t.label, price.rare && price.kind === 'price' && 'rara', e.restricted && 'uso restrito, o Guardião decide', e.trained && 'perícia treinada'].filter(Boolean).join('. ');
+  return `<button type="button" class="sw-wc-item" onclick="addCatalogWeapon(${jsArg(w.id)})" aria-label="${esc(spoken)}">
+      <span class="sw-wc-name">${esc(w.name)}</span>
+      <span class="sw-wc-meta">${esc(damageText(w.damage))} • ${esc(skillTxt)}</span>
+      <span class="sw-wc-tags">${tags}</span></button>`;
+}
+
+// Do mais indicado para o menos: perícia treinada, cabe no bolso, depois o mais barato
+function byFit(a, b) {
+  const val = (e) => (e.price.kind === 'price' ? e.price.value : Infinity);
+  return (b.trained - a.trained) || (b.reach - a.reach) || (val(a) - val(b));
+}
+
 export function renderWeaponCatalog() {
-  const q = (($('weapon-search') || {}).value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const list = WEAPONS.filter((w) => weaponAvailable(w) && (!q || (w.name + ' ' + w.group).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(q)));
-  const groups = [...new Set(list.map((w) => w.group))];
-  $('sw-weapon-catalog').innerHTML = groups.map((g) => `
-    <div class="sw-wc-group">${esc(g)}</div>` + list.filter((w) => w.group === g).map((w) => {
-    const key = weaponSkillKey(w);
-    return `<button type="button" class="sw-wc-item" onclick="addCatalogWeapon(${jsArg(w.id)})" aria-label="Adicionar ${esc(w.name)}">
-      <span class="sw-wc-name">${esc(w.name)}${w.eras.includes('raro') ? ' <small>(raro)</small>' : ''}</span>
-      <span class="sw-wc-meta">${esc(damageText(w.damage))} • ${esc(key ? skillName(key) : (w.skill.unknown || '—'))}${key ? ' ' + totalOf(key) + '%' : ''}</span></button>`;
-  }).join('')).join('') || '<p class="sv-empty">Nenhuma arma com esse nome nesta ambientação.</p>';
+  const box = $('sw-weapon-catalog');
+  if (!box) return;
+  const q = plain(($('weapon-search') || {}).value || '');
+  const onlyTrained = !!($('sw-wf-trained') || {}).checked;
+  const reachMode = weaponView.mode === 'reach';
+  const wealth = R.wealthFor(swState.creditPoints, swState.era);
+
+  const all = WEAPONS.filter(weaponAvailable).map((w) => weaponEntry(w, wealth));
+  const shown = all.filter((e) => (!q || plain(e.w.name + ' ' + e.w.group).includes(q))
+    && (!reachMode || e.reach) && (!onlyTrained || e.trained));
+
+  // Sugestões: perícia treinada + cabe no dinheiro + com preço de verdade; as mais caras que dá para pagar vêm primeiro
+  const picks = q ? [] : all.filter((e) => e.reach && e.trained && e.price.kind === 'price')
+    .sort((a, b) => (totalOf(b.key) - totalOf(a.key)) || (b.price.value - a.price.value)).slice(0, 5);
+
+  let html = '';
+  if (picks.length) html += '<div class="sw-wc-group sw-wc-group-picks">Sugeridas para esta ficha</div>' + picks.map(weaponItemHtml).join('');
+  const groups = [...new Set(shown.map((e) => e.w.group))];
+  html += groups.map((g) => `<div class="sw-wc-group">${esc(g)}</div>` + shown.filter((e) => e.w.group === g).sort(byFit).map(weaponItemHtml).join('')).join('');
+
+  if (!html) {
+    html = q ? '<p class="sv-empty">Nenhuma arma com esse nome nesta ambientação e neste filtro.</p>'
+      : reachMode ? '<p class="sv-empty">Nenhuma arma da lista cabe no seu dinheiro com este Nível de Crédito. Use o filtro "Todas da época" para ver tudo, ou combine com o Guardião.</p>'
+        : '<p class="sv-empty">Nenhuma arma com perícia treinada nesta ambientação.</p>';
+  }
+  box.innerHTML = html;
+
+  const hasAny = shown.length > 0;
+  const count = $('sw-wc-count');
+  if (count) {
+    const scope = [reachMode ? 'só as que cabem no seu dinheiro' : 'todas', onlyTrained && 'só com perícia treinada', q && 'com esse nome'].filter(Boolean).join(', ');
+    count.textContent = `Mostrando ${shown.length} de ${all.length} armas da época (${scope}).`
+      + (reachMode && !q && !picks.length && hasAny ? ' Nenhuma delas é de uma perícia em que você gastou pontos.' : '');
+  }
+  $('sw-wf-reach')?.setAttribute('aria-pressed', String(reachMode));
+  $('sw-wf-all')?.setAttribute('aria-pressed', String(!reachMode));
+}
+
+// Painel "Seu bolso": os três números do Crédito e a soma das armas escolhidas
+function renderWeaponBudget() {
+  const el = $('sw-weapon-budget');
+  if (!el) return;
+  const wealth = R.wealthFor(swState.creditPoints, swState.era);
+  const sum = sumPrices(swState.weapons, swState.era, WEAPON_BY_ID, wealth.spend);
+  const over = sum.total > wealth.cash;
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  let spent = '';
+  if (swState.weapons.length) {
+    // Pelo livro: até o nível de gastos não sai do dinheiro; o que passa disso é descontado do Dinheiro
+    spent = `<p class="sw-budget-spent${over ? ' over' : ''}">Armas que passam do nível de gastos (saem do dinheiro): <strong>${R.formatMoney(sum.total)}</strong> de <strong>${wealth.cashText}</strong> em dinheiro.`
+      + (sum.within ? ` ${n(sum.within, 'arma cabe', 'armas cabem')} no nível de gastos e não ${sum.within === 1 ? 'conta' : 'contam'}.` : '')
+      + (over ? (wealth.assets === null
+        ? ' Passou do dinheiro e este padrão de vida não tem patrimônio para cobrir a diferença. Combine com o Guardião.'
+        : ' Passou do dinheiro: o resto só sai do patrimônio (vender bens, hipoteca, empréstimo), e o Guardião define quanto tempo isso leva.') : '')
+      + (sum.skipped ? ` ${n(sum.skipped, 'arma sem preço de compra ficou', 'armas sem preço de compra ficaram')} fora da conta.` : '') + '</p>';
+  }
+  const armed = occupationUsesFirearms()
+    ? `<p class="sw-budget-note">A ocupação (${esc(currentOcc().name)}) usa Armas de Fogo. O livro manda pensar nos itens úteis do ofício e falar com o Guardião em caso de dúvida: uma arma de serviço pode entrar nisso. Para escolher uma assim, use o filtro "Todas da época".</p>`
+    : '';
+  el.innerHTML = `<p class="sw-budget-head"><strong>Seu bolso</strong>: Nível de Crédito ${swState.creditPoints || 0} (${esc(wealth.standard.label)}), ${esc(ERAS[swState.era] || '')}.</p>
+    <dl class="sw-budget-grid">
+      <div><dt>Nível de gastos</dt><dd>${wealth.spendText}</dd></div>
+      <div><dt>Dinheiro</dt><dd>${wealth.cashText}</dd></div>
+      <div><dt>Patrimônio</dt><dd>${esc(wealth.assetsText)}</dd></div>
+    </dl>${spent}${armed}`;
 }
 
 export function addCatalogWeapon(id) {
-  const w = WEAPONS.find((x) => x.id === id);
+  const w = WEAPON_BY_ID.get(id);
   if (!w) return;
   const key = weaponSkillKey(w);
+  const price = weaponPrice(w, swState.era);
   const row = {
-    id: 'wpn_' + Date.now() + '_' + Math.random().toString(36).slice(2), name: w.name, skillKey: key, auto: !!key,
+    id: 'wpn_' + Date.now() + '_' + Math.random().toString(36).slice(2), catId: w.id, name: w.name, skillKey: key, auto: !!key,
     regular: key ? totalOf(key) : 0, dificil: 0, extremo: 0,
     dano: damageText(w.damage) + (w.impale ? ' (empala)' : ''), alcance: w.range, ataques: w.attacks,
-    municao: w.ammo === '-' ? '' : w.ammo, defeito: w.malfunction === '-' ? '' : w.malfunction, custo: w.cost,
+    municao: w.ammo === '-' ? '' : w.ammo, defeito: w.malfunction === '-' ? '' : w.malfunction, custo: price.text,
   };
   row.dificil = R.half(row.regular); row.extremo = R.fifth(row.regular);
   swState.weapons.push(row);
   renderWeaponList();
-  showToast(`${w.name} adicionada.`, 'success');
+  const e = weaponEntry(w, R.wealthFor(swState.creditPoints, swState.era));
+  if (e.reach) showToast(`${w.name} adicionada.`, 'success');
+  else showToast(`${w.name} adicionada. ${TIERS[e.tier].label}${e.restricted ? ' (uso restrito)' : ''}: combine com o Guardião.`, 'info');
 }
 
 export function addWeaponRow() {
@@ -1189,6 +1303,9 @@ function renderWeaponList() {
   $('sw-weapons-list').innerHTML = swState.weapons.map((w, i) => {
     const f = (name) => `sw-w${i}-${name}`;
     const linked = w.skillKey && w.auto !== false;
+    const p = rowPrice(w, swState.era, WEAPON_BY_ID);
+    const costNote = p && p.kind === 'price' ? ` Custo na época: ${p.text}${p.rare ? ' (arma rara)' : ''}.` : (p && p.kind === 'rare' ? ' Arma rara: o Guardião decide.' : (p && p.kind === 'nd' ? ' Não disponível para compra (N/D): só com o Guardião.' : ''));
+    const skillNote = w.skillKey ? `${linked ? 'Usa' : 'Perícia da arma:'} ${skillName(w.skillKey)} (${totalOf(w.skillKey)}%).${linked ? ' O valor acompanha a perícia.' : ' Valor digitado à mão.'}` : '';
     return `
     <div class="sw-weapon-row">
       <div class="sw-weapon-name"><label for="${f('name')}">Arma</label><input id="${f('name')}" type="text" value="${esc(w.name || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'name', this.value)" placeholder="Ex.: Revólver .38" /></div>
@@ -1201,9 +1318,10 @@ function renderWeaponList() {
       <div><label for="${f('mun')}">Munição</label><input id="${f('mun')}" type="text" value="${esc(w.municao || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'municao', this.value)" /></div>
       <div><label for="${f('def')}">Defeito</label><input id="${f('def')}" type="text" value="${esc(w.defeito || '')}" oninput="updateWeaponField(${jsArg(w.id)}, 'defeito', this.value)" /></div>
       <div class="sw-weapon-remove-wrap"><button class="sw-custom-skill-remove" aria-label="Remover a arma ${esc(w.name || (i + 1))}" title="Remover arma" onclick="removeWeaponRow(${jsArg(w.id)})">✕</button></div>
-      ${w.skillKey ? `<p class="sw-weapon-note">${linked ? 'Usa' : 'Perícia da arma:'} ${esc(skillName(w.skillKey))} (${totalOf(w.skillKey)}%).${linked ? ' O valor acompanha a perícia.' : ' Valor digitado à mão.'}</p>` : ''}
+      ${skillNote || costNote ? `<p class="sw-weapon-note">${esc(skillNote + costNote)}</p>` : ''}
     </div>`;
   }).join('') || '<p class="sv-empty">Nenhuma arma adicionada ainda. Escolha uma na lista acima ou crie uma do zero.</p>';
+  renderWeaponBudget();
 }
 
 // ============================================================
