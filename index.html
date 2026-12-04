@@ -392,7 +392,7 @@
   <!-- PÁGINA: GUARDIÃO -->
   <div class="page" id="page-guardian">
     <h2 class="page-title">Painel do Guardião</h2>
-    <p class="page-subtitle">Crie campanhas, mova investigadores entre elas, abra as fichas de todos e cuide das contas cadastradas.</p>
+    <p class="page-subtitle">Crie campanhas, mova investigadores entre elas, abra as fichas de todos, acompanhe as rolagens dos jogadores e cuide das contas cadastradas.</p>
 
     <form class="new-campaign-form" onsubmit="createCampaign(); return false;" novalidate>
       <div class="note-form-title">Nova campanha</div>
@@ -412,6 +412,32 @@
     <p class="search-empty" id="guardian-search-empty" role="status">Nada encontrado. Tente outro nome.</p>
 
     <div id="guardian-campaigns"></div>
+
+    <h3 class="guardian-section-title" id="guardian-rolls-title">Histórico de rolagens <span class="guardian-count" id="guardian-rolls-count"></span></h3>
+    <p class="page-subtitle">Tudo o que os jogadores rolam pelo site: o rolador de dados, os testes de perícia da ficha digital e as rolagens da criação de ficha, da mais recente para a mais antiga. Dados rolados na mesa, fora do site, não aparecem aqui.</p>
+    <div class="rolls-filters">
+      <div class="rolls-field">
+        <label for="guardian-rolls-player">Jogador</label>
+        <select id="guardian-rolls-player" onchange="loadGuardianRolls(false)"><option value="">Todos os jogadores</option></select>
+      </div>
+      <div class="rolls-field">
+        <label for="guardian-rolls-campaign">Campanha</label>
+        <select id="guardian-rolls-campaign" onchange="loadGuardianRolls(false)"><option value="">Todas as campanhas</option></select>
+      </div>
+      <div class="rolls-field">
+        <label for="guardian-rolls-kind">Tipo</label>
+        <select id="guardian-rolls-kind" onchange="loadGuardianRolls(false)">
+          <option value="">Todos os tipos</option>
+          <option value="pericia">Testes de perícia</option>
+          <option value="dados">Dados livres</option>
+          <option value="criacao">Criação de ficha</option>
+        </select>
+      </div>
+      <label class="rolls-check"><input type="checkbox" id="guardian-rolls-mine" onchange="loadGuardianRolls(false)" /> Incluir as minhas rolagens</label>
+      <button type="button" class="btn-small" id="guardian-rolls-refresh" onclick="loadGuardianRolls()">Atualizar</button>
+    </div>
+    <div id="guardian-rolls" class="roll-log" aria-live="polite"></div>
+    <div class="roll-log-more"><button type="button" class="btn-small" id="guardian-rolls-more" onclick="loadMoreGuardianRolls()" hidden>Ver rolagens mais antigas</button></div>
 
     <h3 class="guardian-section-title" id="guardian-accounts-title">Contas cadastradas <span class="guardian-count" id="guardian-accounts-count"></span></h3>
     <p class="page-subtitle">Todas as contas criadas no site, inclusive as que ainda não confirmaram o e-mail ou não terminaram o perfil. Excluir uma conta apaga a pessoa, os investigadores, as fichas e os arquivos dela, e não dá para desfazer.</p>
@@ -766,6 +792,7 @@
       <details class="help-faq"><summary>Por que não consigo criar a ficha digital?</summary><p>Primeiro é preciso salvar o investigador. Depois do primeiro salvamento, o botão “Criar ficha digital” fica disponível.</p></details>
       <details class="help-faq"><summary>Quantos investigadores posso ter?</summary><p>Até 10 por conta.</p></details>
       <details class="help-faq"><summary>Fechei a ficha sem querer. Perdi tudo?</summary><p>A ficha só é gravada quando você clica em “Finalizar ficha”. Se tentar fechar com alterações não salvas, o site pergunta antes.</p></details>
+      <details class="help-faq"><summary>O Guardião vê o que eu rolo?</summary><p>Sim. O que você rola pelo site (o rolador de dados, os testes de perícia da ficha e as rolagens da criação da ficha, como atributos, Sorte e melhoria de EDU) fica registrado com data e hora, e só o Guardião vê esse histórico. Dados rolados na mesa, fora do site, não aparecem.</p></details>
       <details class="help-faq"><summary>Quem vê as minhas fichas?</summary><p>O Guardião vê todas as fichas. Os outros jogadores veem seu perfil público e o nome e a ocupação dos seus investigadores.</p></details>
     </section>
 
@@ -813,7 +840,7 @@
         </div>
       </div>
     </div>
-    <p class="dice-hint">De 1 a 20 dados. O bônus (de −99 a +99) é somado ao total. Toque no dado para rolar.</p>
+    <p class="dice-hint">De 1 a 20 dados. O bônus (de −99 a +99) é somado ao total. Toque no dado para rolar. As rolagens ficam registradas para o Guardião.</p>
     <div class="dice-faces" id="dice-faces" role="group" aria-label="Escolha o dado para rolar"></div>
     <div class="dice-result" id="dice-result">
       <p class="dice-result-empty" id="dice-result-empty">Escolha um dado para rolar.</p>
