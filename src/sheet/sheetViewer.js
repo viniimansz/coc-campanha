@@ -6,6 +6,7 @@ import { sheetStore } from './sheetStore.js';
 import { openSheetWizard } from './sheetWizard.js';
 import { findOccupation, rollD100, skillTestOutcome } from './coc7e.js';
 import { SIMPLE_SKILLS, skillDef, skillName, skillBaseValue } from './data/skills.js';
+import { skillInfoButton, skillInfoPanel, skillInfoRowClass } from './skillInfo.js';
 
 // Quais investigadores já têm ficha digital (para mostrar "Abrir ficha" só onde ela existe)
 export async function fetchCharIdsWithSheet(charIds) {
@@ -143,12 +144,13 @@ export function renderViewerPage1(char, sheet) {
       const total = ref.total;
       const checked = checkedSkills.includes(ref.key);
       rows.push(`
-        <div class="sv-skill-cell">
+        <div class="sv-skill-cell ${skillInfoRowClass(ref.key)}">
           <div class="chk ${checked ? 'checked' : ''}" role="checkbox" aria-checked="${checked}" aria-label="Marcar ${esc(ref.name)} como usada" onclick="toggleSkillChecked(${jsArg(ref.key)})"></div>
-          <span class="nm">${esc(ref.name)}</span>
+          <span class="nm">${esc(ref.name)}${skillInfoButton(ref.key, ref.name)}</span>
           <span class="vl">${total}%</span>
           ${thirdsBox(total)}
           <button class="sv-roll-btn" onclick="rollSkillTest(${jsArg(ref.name)}, ${Number(total) || 0})" title="Rolar teste de ${esc(ref.name)}" aria-label="Rolar teste de ${esc(ref.name)}">🎲</button>
+          ${skillInfoPanel(ref.key)}
         </div>
       `);
     });

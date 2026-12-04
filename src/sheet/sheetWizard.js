@@ -7,6 +7,7 @@ import { openSheetViewer } from './sheetViewer.js';
 import * as R from './coc7e.js';
 import { WEAPONS } from './data/weapons.js';
 import { occupationBlurb } from './data/occupationBlurbs.js';
+import { skillInfoButton, skillInfoPanel } from './skillInfo.js';
 import { FAMILIES, allChoosableSkills, getFamily, parseKey, skillBaseValue, skillDef, skillKey, skillName } from './data/skills.js';
 
 // ============================================================
@@ -882,14 +883,14 @@ function renderOccupationSlots() {
     let nameHtml;
     if (info.kind === 'fixed') {
       const def = skillDef(key);
-      nameHtml = `<span class="sw-skill-name">${esc(def ? def.name : key)} <span class="sw-skill-base">(base ${baseOf(key)})</span></span>`;
+      nameHtml = `<span class="sw-skill-name">${esc(def ? def.name : key)} <span class="sw-skill-base">(base ${baseOf(key)})</span>${skillInfoButton(key, def ? def.name : key)}</span>`;
     } else {
       const hint = info.kind === 'any' ? 'Perícia à sua escolha' : info.kind === 'spec' ? `${getFamily(info.family).name}: escolha a especialização` : info.keys.length === 4 && info.keys.includes('charme') ? 'Uma perícia interpessoal' : 'Escolha entre as opções';
       const needsText = choice.pick && choice.pick.endsWith('::*');
       nameHtml = `<span class="sw-skill-name sw-slot-pick">
         <select class="form-input sw-slot-select" aria-label="${esc(hint)}" onchange="setSlotChoice(${i}, this.value)">${skillOptionsHtml(info, i, choice.pick)}</select>
         ${needsText ? `<input type="text" class="form-input sw-slot-spec" list="sw-dl-${choice.pick.slice(0, -3)}" placeholder="Ex.: Francês" aria-label="Nome da especialização" value="${esc(choice.spec || '')}" onchange="setSlotSpec(${i}, this.value)" />` : ''}
-        ${key ? `<span class="sw-skill-base">(base ${baseOf(key)})</span>` : `<span class="sw-skill-base">${esc(hint)}</span>`}</span>`;
+        ${key ? `<span class="sw-skill-base">(base ${baseOf(key)})</span>${skillInfoButton(key, skillName(key))}` : `<span class="sw-skill-base">${esc(hint)}</span>`}</span>`;
     }
     const total = key ? totalOf(key) : 0;
     const warn = key && total > SKILL_SOFT_CAP ? 'warn' : '';
@@ -901,7 +902,7 @@ function renderOccupationSlots() {
         <input type="number" class="sw-skill-input" min="${key ? baseOf(key) : 0}" max="99" inputmode="numeric" ${key ? '' : 'disabled'} value="${key ? total : ''}" aria-label="Valor de ${esc(nm)}" onchange="setSlotTotal(${i}, this.value)" />
         <button class="sw-skill-btn" ${key ? '' : 'disabled'} aria-label="Pôr 5 pontos em ${esc(nm)}" onclick="adjustSlotPoints(${i}, 5)">+</button>
         ${key ? pctBlock(total) : ''}
-      </div></div>`;
+      </div>${key ? skillInfoPanel(key) : ''}</div>`;
   }).join('');
 }
 
@@ -976,13 +977,13 @@ export function renderAllSkills() {
     const pers = persPointsOnKey(key);
     const occ = occPointsOnKey(key);
     return `<div class="sw-skill-row ${total > SKILL_SOFT_CAP ? 'warn' : ''} ${pers || occ ? 'has-points' : ''}">
-      <span class="sw-skill-name">${esc(d.name)} <span class="sw-skill-base">(base ${baseOf(key)}${occ ? ` + ${occ} ocup.` : ''})</span></span>
+      <span class="sw-skill-name">${esc(d.name)} <span class="sw-skill-base">(base ${baseOf(key)}${occ ? ` + ${occ} ocup.` : ''})</span>${skillInfoButton(key, d.name)}</span>
       <div class="sw-skill-controls">
         <button class="sw-skill-btn" aria-label="Tirar 5 pontos de ${esc(d.name)}" onclick="adjustPersPoints(${jsArg(key)}, -5)">−</button>
         <input type="number" class="sw-skill-input" min="${baseOf(key)}" max="99" inputmode="numeric" value="${total}" aria-label="Valor de ${esc(d.name)}" onchange="setPersTotal(${jsArg(key)}, this.value)" />
         <button class="sw-skill-btn" aria-label="Pôr 5 pontos em ${esc(d.name)}" onclick="adjustPersPoints(${jsArg(key)}, 5)">+</button>
         ${pctBlock(total)}
-      </div></div>`;
+      </div>${skillInfoPanel(key)}</div>`;
   }).join('') || '<p class="sv-empty">Nenhuma perícia com esse nome. Tente outra palavra, ou crie uma especialização logo abaixo.</p>';
 
   const freeFams = FAMILIES.filter((f) => f.free);
