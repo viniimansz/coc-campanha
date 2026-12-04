@@ -120,6 +120,7 @@ const OVERLAYS = {
   'confirm-modal':       () => window.closeConfirmModal && window.closeConfirmModal(),
   'sheet-wizard-overlay':() => window.requestCloseSheetWizard && window.requestCloseSheetWizard(),
   'sheet-viewer-overlay':() => window.closeSheetViewer && window.closeSheetViewer(),
+  'download-modal':      () => window.closeDownloadModal && window.closeDownloadModal(),
   'add-companion-modal': () => window.closeAddCompanionModal && window.closeAddCompanionModal(),
   'edit-campaign-modal': () => window.closeEditCampaignModal && window.closeEditCampaignModal(),
   'player-modal':        () => window.closeModal && window.closeModal(),
