@@ -3360,3 +3360,45 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
   .skill-info-btn { border-color: ButtonText; color: ButtonText; }
   .skill-info-text { border-left-color: ButtonText; }
 }
+
+/* Histórico de rolagens (Painel do Guardião) */
+.rolls-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem 1rem; align-items: end; margin-bottom: 1rem; }
+.rolls-field { display: grid; gap: 0.3rem; }
+.rolls-field label { font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); }
+.rolls-field select {
+  width: 100%; min-height: 44px; padding: 0.6rem 0.8rem; color-scheme: dark;
+  background: var(--field-bg); border: 1px solid var(--field-border); border-radius: 8px;
+  font-family: var(--font-body); font-size: 1rem; color: var(--text-primary);
+}
+.rolls-check { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; font-size: 1rem; color: var(--text-primary); cursor: pointer; }
+.rolls-check input { width: 1.15rem; height: 1.15rem; accent-color: var(--teal); }
+.rolls-filters .btn-small { min-height: 44px; justify-self: start; }
+.roll-log { display: grid; gap: 0.6rem; }
+.roll-row {
+  display: grid; grid-template-columns: 4.25rem minmax(0, 1fr) auto; gap: 0.25rem 1rem; align-items: center;
+  padding: 0.75rem 1rem; background: var(--surface-1); border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong, var(--border));
+}
+.roll-row.good { border-left-color: var(--success-text); }
+.roll-row.crit { border-left-color: var(--text-bronze); }
+.roll-row.fail { border-left-color: var(--danger-text); }
+.roll-num { font-family: var(--font-mono); font-weight: 700; font-size: 1.6rem; line-height: 1.1; text-align: center; color: var(--text-primary); }
+.roll-row.good .roll-num, .roll-row.good .roll-outcome { color: var(--success-text); }
+.roll-row.crit .roll-num, .roll-row.crit .roll-outcome { color: var(--text-bronze); }
+.roll-row.fail .roll-num, .roll-row.fail .roll-outcome { color: var(--danger-text); }
+.roll-title { font-weight: 700; font-size: 1rem; color: var(--text-primary); overflow-wrap: anywhere; }
+.roll-meta { font-weight: 400; color: var(--text-secondary); }
+.roll-detail { margin-top: 0.1rem; font-family: var(--font-mono); font-size: 0.9375rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.roll-who { margin-top: 0.2rem; font-size: 0.9375rem; color: var(--teal-light); overflow-wrap: anywhere; }
+.roll-side { display: grid; justify-items: end; gap: 0.15rem; text-align: right; font-size: 0.9375rem; color: var(--text-secondary); }
+.roll-outcome { font-weight: 700; color: var(--text-primary); }
+.roll-log-more { display: flex; justify-content: center; margin-top: 1rem; }
+@media (max-width: 560px) {
+  .roll-row { grid-template-columns: 3.25rem minmax(0, 1fr); }
+  .roll-num { font-size: 1.35rem; }
+  .roll-side { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.2rem 0.9rem; text-align: left; }
+  .rolls-filters .btn-small { width: 100%; justify-self: stretch; }
+}
+@media (forced-colors: active) {
+  .roll-row { border-color: CanvasText; border-left-color: CanvasText; }
+}
