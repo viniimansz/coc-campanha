@@ -7,6 +7,7 @@ import { openSheetWizard } from './sheetWizard.js';
 import { findOccupation, rollD100, skillTestOutcome } from './coc7e.js';
 import { SIMPLE_SKILLS, skillDef, skillName, skillBaseValue } from './data/skills.js';
 import { skillInfoButton, skillInfoPanel, skillInfoRowClass } from './skillInfo.js';
+import { weaponArtId, weaponArtSvg, unarmedArtSvg } from './data/weaponArt.js';
 import { registrarRolagem } from '../dice/rollLog.js';
 
 // Quais investigadores já têm ficha digital (para mostrar "Abrir ficha" só onde ela existe)
@@ -175,12 +176,15 @@ export function renderViewerPage1(char, sheet) {
     const weapons = sheet.weapons || [];
     const brawl = Number((skillRows.find(r => r.key === 'lutar::Briga') || {}).total) || 25;
     // Cada célula leva uma legenda (data-label): no celular a tabela vira lista e a legenda aparece antes do valor
-    const weaponRow = (cells) => `<div class="sv-weapon-line">${cells.map(([label, value]) => `<span data-label="${label}">${value}</span>`).join('')}</div>`;
-    let wHtml = `<div class="sv-weapon-line header" aria-hidden="true"><span>Arma</span><span>Regular</span><span>Difícil</span><span>Extremo</span><span>Dano</span><span>Alcance</span><span>Ataques</span></div>`;
-    wHtml += weaponRow([['Arma', 'Desarmado'], ['Regular', brawl], ['Difícil', Math.floor(brawl / 2)], ['Extremo', Math.floor(brawl / 5)], ['Dano', '1d3+BD'], ['Alcance', '—'], ['Ataques', 1]]);
+    const weaponRow = (cells) => `<div class="sv-weapon-line has-art">${cells.map(([label, value]) => `<span data-label="${label}"${label === 'Arma' ? ' class="sv-w-name"' : ''}>${value}</span>`).join('')}</div>`;
+    // A ilustração vem do catálogo (catId) ou do nome igual ao do livro; arma inventada pelo jogador ganha só um espaço do mesmo tamanho, para os nomes ficarem alinhados
+    const nameCell = (art, name) => `${art || '<span class="weapon-art-ph" aria-hidden="true"></span>'}<b>${name}</b>`;
+    let wHtml = `<div class="sv-weapon-line header has-art" aria-hidden="true"><span>Arma</span><span>Regular</span><span>Difícil</span><span>Extremo</span><span>Dano</span><span>Alcance</span><span>Ataques</span></div>`;
+    wHtml += weaponRow([['Arma', nameCell(unarmedArtSvg(), 'Desarmado')], ['Regular', brawl], ['Difícil', Math.floor(brawl / 2)], ['Extremo', Math.floor(brawl / 5)], ['Dano', '1d3+BD'], ['Alcance', '—'], ['Ataques', 1]]);
     weapons.forEach(w => {
+      const artId = weaponArtId(w);
       wHtml += weaponRow([
-        ['Arma', esc(w.name || '—')], ['Regular', esc(w.regular || 0)], ['Difícil', esc(w.dificil || 0)], ['Extremo', esc(w.extremo || 0)],
+        ['Arma', nameCell(artId ? weaponArtSvg(artId) : '', esc(w.name || '—'))], ['Regular', esc(w.regular || 0)], ['Difícil', esc(w.dificil || 0)], ['Extremo', esc(w.extremo || 0)],
         ['Dano', esc(w.dano || '—')], ['Alcance', esc(w.alcance || '—')], ['Ataques', esc(w.ataques || 1)],
       ]);
     });

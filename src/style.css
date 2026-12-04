@@ -3430,3 +3430,29 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 @media (forced-colors: active) {
   .roll-row { border-color: CanvasText; border-left-color: CanvasText; }
 }
+/* Ilustrações das armas (src/sheet/data/weaponArt.js): silhuetas em SVG que usam a cor do tema */
+.weapon-art { --art-bg: var(--surface-3); display: block; flex: none; width: 5.5rem; height: 2.25rem; padding: 0.15rem 0.3rem; box-sizing: border-box; background: var(--art-bg); border: 1px solid var(--border); border-radius: 6px; color: var(--teal-light); fill: currentColor; }
+.weapon-art * { stroke: var(--art-bg); stroke-width: 0.8px; paint-order: stroke; vector-effect: non-scaling-stroke; }
+.weapon-art .s { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; paint-order: normal; vector-effect: none; }
+.weapon-art .d { opacity: 0.55; }
+.weapon-art .x { fill: var(--art-bg); stroke: none; }
+.weapon-art .s.x { fill: none; stroke: var(--art-bg); }
+.weapon-art-sm { width: 4.5rem; height: 1.85rem; }
+.weapon-art-lg { width: 100%; height: auto; aspect-ratio: 5 / 2; }
+.sv-w-name { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+.sv-w-name b { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.sw-wc-item.has-art { flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 0.75rem; }
+.sw-wc-body { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; flex: 1; min-width: 0; }
+.sw-weapon-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.75rem; }
+.sw-weapon-foot .sw-weapon-note { flex: 1; min-width: 0; }
+.weapon-art-ph { display: block; flex: none; width: 5.5rem; height: 2.25rem; }
+.sv-weapon-line.has-art { grid-template-columns: 2fr 0.6fr 0.6fr 0.6fr 0.6fr 0.7fr 0.5fr; align-items: center; }
+.sv-weapon-line.header.has-art { align-items: end; }
+@media (max-width: 720px) {
+  .sv-weapon-line.has-art { grid-template-columns: 1fr 1fr; }
+  .sv-weapon-line .sv-w-name { grid-column: 1 / -1; }
+  .sv-weapon-line span.sv-w-name[data-label]::before { display: none; }
+}
+@media (forced-colors: active) {
+  .weapon-art { background: Canvas; border-color: CanvasText; color: CanvasText; forced-color-adjust: none; --art-bg: Canvas; }
+}
