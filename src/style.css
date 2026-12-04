@@ -3172,6 +3172,34 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 .sw-wc-item:hover, .sw-wc-item:focus-visible { background: rgba(111,196,178,0.12); }
 .sw-wc-name small { color: var(--text-muted); }
 .sw-wc-meta { color: var(--text-muted); font-size: 0.9375rem; }
+.sw-wc-tags { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.3rem 0.4rem; }
+.sw-tag { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 0.875rem; line-height: 1.4; color: var(--text-secondary); }
+.sw-tag-ok { color: var(--success-text); border-color: currentColor; }
+.sw-tag-warn { color: var(--text-bronze); border-color: currentColor; }
+.sw-tag-bad { color: var(--danger-text); border-color: currentColor; }
+.sw-tag-skill { color: var(--teal-light); border-color: currentColor; }
+.sw-wc-group-picks { background: var(--teal-dark); color: var(--text-primary); }
+
+/* Armas: bolso do investigador e filtros */
+.sw-budget { padding: 0.7rem 1rem; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); margin: 0.6rem 0 0.4rem; }
+.sw-budget p { margin: 0 0 0.4rem; }
+.sw-budget-grid { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin: 0 0 0.4rem; }
+.sw-budget-grid dt { font-size: 0.875rem; color: var(--text-muted); }
+.sw-budget-grid dd { margin: 0; font-weight: 700; color: var(--text-primary); }
+.sw-budget-spent { color: var(--text-secondary); }
+.sw-budget-spent.over { color: var(--danger-text); }
+.sw-budget-note { color: var(--text-secondary); font-size: 0.9375rem; }
+.sw-budget > :last-child { margin-bottom: 0; }
+.sw-budget-help ul { margin: 0 0 0.6rem; padding-left: 1.2rem; color: var(--text-secondary); }
+.sw-budget-help li { margin-bottom: 0.35rem; }
+.sw-wc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0.4rem 0 0.2rem; }
+.sw-wc-filters .btn-small { min-height: 44px; }
+.sw-wc-filters .btn-small[aria-pressed="true"] { background: var(--teal-dark); border-color: var(--teal-light); color: var(--text-primary); font-weight: 700; }
+.sw-wc-count { margin: 0.2rem 0 0.4rem; color: var(--text-muted); font-size: 0.9375rem; }
+@media (forced-colors: active) {
+  .sw-wc-filters .btn-small[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .sw-tag { border-color: CanvasText; }
+}
 .sw-weapon-row .sw-weapon-name { grid-column: span 2; }
 .sw-weapon-note { grid-column: 1 / -1; margin: 0; color: var(--text-muted); font-size: 0.9375rem; }
 .sw-weapon-row input[readonly].readonly-calc { opacity: 0.85; }
