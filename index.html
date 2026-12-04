@@ -609,11 +609,29 @@
 
     <!-- ETAPA 4: COMBATE -->
     <div class="sw-panel" id="sw-panel-4">
-      <p class="sw-intro" id="sw-weapons-calc-hint">Escolha armas da lista do livro: o valor de ataque vem da perícia do investigador, e Difícil e Extremo são calculados sozinhos. Todos os campos podem ser editados.</p>
+      <p class="sw-intro" id="sw-weapons-calc-hint">Escolha armas da lista do livro: o valor de ataque vem da perícia do investigador, e Difícil e Extremo são calculados sozinhos. A lista já vem ajustada à época, ao Nível de Crédito e às perícias da ficha. Todos os campos podem ser editados.</p>
 
       <div class="sw-unarmed" id="sw-unarmed" role="status"></div>
 
+      <div class="sw-budget" id="sw-weapon-budget"></div>
+      <details class="sw-details sw-budget-help">
+        <summary>Como funciona ter armas?</summary>
+        <ul>
+          <li>O Nível de Crédito vira três números (Tabela II do livro): o <strong>nível de gastos</strong> (até esse valor você compra sem anotar e sem perder dinheiro), o <strong>dinheiro</strong> (à mão) e o <strong>patrimônio</strong> (bens que só viram dinheiro vendendo, e isso leva tempo).</li>
+          <li>Cada arma mostra o preço da sua época e em qual dessas faixas ele cai. Pelo livro, o que passa do nível de gastos sai do dinheiro. Por isso a lista começa só com o que você consegue pagar agora. O Guardião pode subir ou baixar os preços.</li>
+          <li>Os itens do padrão de vida não precisam ser pagos, e o Guardião aconselha sobre o equipamento inicial. Este site <strong>não desconta nada</strong> do seu dinheiro: ele só avisa.</li>
+          <li>No livro, "Rara" pode ser peça de coleção ou ilegal, "N/D" quer dizer não disponível para compra, e armas automáticas em geral só se acham no mercado negro. Elas só aparecem em "Todas da época", e a decisão é do Guardião.</li>
+          <li><strong>Perícia treinada</strong> quer dizer que você gastou pontos nela na etapa 3. As armas dessa perícia vêm primeiro.</li>
+        </ul>
+      </details>
+
       <div class="sw-skills-section-title">Armas do livro</div>
+      <div class="sw-wc-filters" role="group" aria-label="Quais armas mostrar">
+        <button type="button" class="btn-small" id="sw-wf-reach" aria-pressed="true" onclick="setWeaponFilter('reach')">Ao meu alcance</button>
+        <button type="button" class="btn-small" id="sw-wf-all" aria-pressed="false" onclick="setWeaponFilter('all')">Todas da época</button>
+        <label class="rolls-check"><input type="checkbox" id="sw-wf-trained" onchange="renderWeaponCatalog()" /> Só com perícia treinada</label>
+      </div>
+      <p class="sw-wc-count" id="sw-wc-count" role="status" aria-live="polite"></p>
       <label class="visually-hidden" for="weapon-search">Buscar arma</label>
       <div class="search-field" role="search" style="max-width:none">
         <input type="text" id="weapon-search" placeholder="Buscar arma (ex.: revólver, faca, rifle)" autocomplete="off" inputmode="search" oninput="renderWeaponCatalog()" />

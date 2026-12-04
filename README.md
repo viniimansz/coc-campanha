@@ -18,6 +18,7 @@ Site para a campanha de *Chamado de Cthulhu* (RPG de mesa) que eu mestro com meu
   - perícias com nomes do livro e especializações (Arte/Ofício, Ciência, Língua, Lutar, Armas de Fogo, Pilotar, Sobrevivência), com limite dos pontos de ocupação e pessoais conferido a cada clique
   - **descrição curta de cada perícia**: um botão "?" ao lado do nome (no assistente e na ficha digital) abre um texto de uma ou duas frases sobre para que a perícia serve. Os textos são próprios e ficam em `src/sheet/data/skillDescriptions.js` (um por perícia e, quando faz diferença, um por especialização); o botão está em `src/sheet/skillInfo.js`
   - catálogo com as **104 armas da Tabela XVII**, que preenche dano, alcance, disparos, defeito e os valores Regular/Difícil/Extremo pela perícia do investigador
+  - **armas coerentes com a ficha e o Crédito**: a lista da etapa Combate já mostra o preço da época de cada arma e onde ele cai nos três números do Nível de Crédito (nível de gastos, dinheiro e patrimônio, Tabela II). Começa só com o que cabe no dinheiro ("Ao meu alcance"), põe primeiro as armas de perícias em que o jogador gastou pontos ("Perícia treinada"), sugere até cinco e avisa quando as armas que passam do nível de gastos (pelo livro, só essas saem do Dinheiro) somam mais que o dinheiro. Armas "Raras", "N/D" (não disponíveis para compra, pela legenda da tabela) e as automáticas ou de guerra ficam em "Todas da época" e marcadas como decisão do Guardião. Os preços e a Tabela II foram conferidos contra o Livro do Guardião e o Guia do Investigador. O site só avisa: não desconta nada do dinheiro nem bloqueia escolha. A lógica de preços é pura e fica em `src/sheet/weaponRules.js`
 - **Visualização da ficha** no estilo do livro, com rolagem de testes de perícia (sucesso crítico, extremo, difícil, regular, fracasso e falha crítica pelas regras do livro: 01 sempre crítico; 100 sempre falha crítica, e de 96 a 100 quando a perícia está abaixo de 50)
 - **Rolador de dados**: botão redondo no canto inferior direito (ou a tecla `d`) com d4, d6, d8, d10, d12, d20 e d100, quantidade de dados (1 a 20), bônus somado ao total e as últimas rolagens. Fica por cima da ficha aberta e não mexe nas fichas (só avisa o histórico do Guardião, veja abaixo)
 - **Dados honestos**: todo sorteio (atributos, Sorte, melhorias de EDU, testes de perícia e o rolador) passa por `src/lib/dice.js`, que usa o gerador criptográfico do navegador e descarta as sobras da divisão para não favorecer nenhuma face
@@ -72,6 +73,7 @@ src/
   characters/              CRUD de investigadores, avatar e PDF
   sheet/                   ficha guiada (wizard) e visualização
     coc7e.js               regras de Chamado de Cthulhu 7ª ed. como funções puras (idade, derivados, pontos, Crédito, dinheiro)
+    weaponRules.js         preço das armas por época e faixa de dinheiro (nível de gastos, dinheiro, patrimônio) como funções puras
     data/                  perícias, ocupações (e as descrições curtas delas) e armas conforme o Guia do Investigador e o Livro do Guardião
   campaigns/  notes/       campanhas, elenco e notas de sessão
   players/  profile/       perfis públicos e o próprio perfil
