@@ -3484,9 +3484,9 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 
 /* ── PORTA DE ENTRADA (convite) ─────────────────────────────────────────
    Tela cheia no clima das capas de jogo: fundo em public/art/convite-fundo.jpg (troque por outra imagem
-   sua quando quiser), título grande em Cinzel Decorative e o campo do código. É a única tela com
-   caixa-alta e espaçamento largo entre letras; o resto do site segue as regras de leitura acima. */
-:root { --font-gate: 'Cinzel Decorative', 'Cormorant Garamond', Georgia, 'Times New Roman', serif; }
+   sua quando quiser), título grande em Elsie Swash Caps (floreios parecidos com o logo do jogo) e o campo
+   do código. É a única tela com caixa-alta e espaçamento largo entre letras; o resto do site segue as regras de leitura acima. */
+:root { --font-gate: 'Elsie Swash Caps', 'Cormorant Garamond', Georgia, 'Times New Roman', serif; }
 
 #login-screen.is-gate { padding: 0; align-items: stretch; justify-content: stretch; }
 
@@ -3529,16 +3529,13 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
   width: 100%; max-width: 760px; margin-left: auto;   /* canto inferior direito, como nos banners de jogo */
   padding: 1rem clamp(1.25rem, 5vw, 4rem) clamp(2rem, 7vh, 4.5rem);
 }
-.gate-eyebrow {
-  margin-bottom: 1rem; color: var(--text-bronze); font-weight: 600; font-size: 0.9375rem;
-  letter-spacing: 0.12em; text-transform: uppercase; text-shadow: 0 1px 12px rgba(0,0,0,0.8);
-}
 .gate-title {
-  margin: 0 0 1.25rem; font-family: var(--font-gate); font-weight: 700;
-  font-size: clamp(2.6rem, 1.2rem + 5vw, 5rem); line-height: 1.02; color: #F3EFE4;
+  margin: 0 0 1.25rem; font-family: var(--font-gate); font-weight: 900; text-transform: uppercase;
+  font-size: clamp(2.7rem, 1.2rem + 6vw, 6rem); line-height: 1.08; letter-spacing: 0.01em; color: #F3EFE4;
   text-shadow: 0 2px 28px rgba(0,0,0,0.7), 0 0 46px rgba(111,196,178,0.2);
 }
 .gate-title span { display: block; }
+.gate-title em { font-style: normal; text-transform: lowercase; font-size: 0.62em; }   /* o "of" pequeno, como no logo */
 .gate-lede { max-width: 44ch; margin-bottom: 2rem; font-size: 1.125rem; line-height: 1.55; color: var(--text-primary); text-shadow: 0 1px 14px rgba(0,0,0,0.85); }
 .gate-form { max-width: 500px; }
 .gate-label { display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9375rem; color: var(--text-bronze); text-shadow: 0 1px 10px rgba(0,0,0,0.8); }
