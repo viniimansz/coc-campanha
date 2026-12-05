@@ -3477,9 +3477,9 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 
 /* ── PORTA DE ENTRADA (convite) ─────────────────────────────────────────
    Tela cheia no clima das capas de jogo: fundo em public/art/convite-fundo.jpg (troque por outra imagem
-   sua quando quiser), título grande em Elsie Swash Caps (floreios parecidos com o logo do jogo) e o campo
+   sua quando quiser), título grande em Uncial Antiqua (letras de manuscrito antigo, só tem peso 400) e o campo
    do código. É a única tela com caixa-alta e espaçamento largo entre letras; o resto do site segue as regras de leitura acima. */
-:root { --font-gate: 'Elsie Swash Caps', 'Cormorant Garamond', Georgia, 'Times New Roman', serif; }
+:root { --font-gate: 'Uncial Antiqua', 'Cormorant Garamond', Georgia, 'Times New Roman', serif; }
 
 #login-screen.is-gate { padding: 0; align-items: stretch; justify-content: stretch; }
 
@@ -3523,7 +3523,7 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
   padding: 1rem clamp(1.25rem, 5vw, 4rem) clamp(2rem, 7vh, 4.5rem);
 }
 .gate-title {
-  margin: 0 0 1.25rem; font-family: var(--font-gate); font-weight: 900; text-transform: uppercase;
+  margin: 0 0 1.25rem; font-family: var(--font-gate); font-weight: 400; text-transform: uppercase;
   font-size: clamp(2.7rem, 1.2rem + 6vw, 6rem); line-height: 1.08; letter-spacing: 0.01em; color: #F3EFE4;
   text-shadow: 0 2px 28px rgba(0,0,0,0.7), 0 0 46px rgba(111,196,178,0.2);
 }
@@ -3575,7 +3575,7 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 #login-screen:not(.is-gate) .login-welcome-lede,
 #login-screen:not(.is-gate) .login-welcome-list li { text-shadow: 0 1px 14px rgba(0,0,0,0.85); }
 .login-title.login-brand {
-  font-family: var(--font-gate); font-weight: 900; text-transform: uppercase;
+  font-family: var(--font-gate); font-weight: 400; text-transform: uppercase;
   font-size: clamp(2.2rem, 1.7rem + 1.8vw, 2.9rem); line-height: 1.08; letter-spacing: 0.01em; color: #F3EFE4;
   text-shadow: 0 2px 20px rgba(0,0,0,0.6), 0 0 34px rgba(111,196,178,0.18);
 }
