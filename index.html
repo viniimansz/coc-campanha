@@ -8,18 +8,41 @@
   <meta name="description" content="O Arquivo de Londres: fichas, campanhas e notas de sessão para o RPG Chamado de Cthulhu." />
   <title>O Arquivo de Londres · Chamado de Cthulhu</title>
   <link rel="icon" type="image/png" href="./favicon.png" />
-  <!-- Somente 2 famílias de fonte: Cormorant Garamond (títulos grandes) e Inter (todo o resto) -->
+  <!-- Cormorant Garamond (títulos grandes) e Inter (todo o resto). Cinzel Decorative só no título da tela de convite -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
 
 <a class="skip-link" href="#main-content" id="skip-link">Pular para o conteúdo</a>
 
 <!-- TELA DE LOGIN -->
-<div id="login-screen">
-  <main class="login-stage">
+<div id="login-screen" class="is-gate">
+  <!-- PORTA DE ENTRADA: só entra quem tem um código de convite (ou já tem conta) -->
+  <main class="gate" id="gate" aria-labelledby="gate-title">
+    <div class="gate-bg" aria-hidden="true"><span class="gate-fog"></span></div>
+    <header class="gate-top">
+      <span class="login-ornament" aria-hidden="true"></span>
+      <button type="button" class="gate-toplink" onclick="showLoginCard('login')">Já tenho conta</button>
+    </header>
+    <div class="gate-body">
+      <p class="gate-eyebrow">Chamado de Cthulhu · Londres, 1887</p>
+      <h1 class="gate-title" id="gate-title">O Arquivo <span>de Londres</span></h1>
+      <p class="gate-lede">Um arquivo secreto de investigadores, campanhas e notas de sessão. Só entra quem foi convidado.</p>
+      <form class="gate-form" onsubmit="submitInvite(); return false;" novalidate>
+        <label class="gate-label" for="invite-code">Código de convite</label>
+        <div class="gate-field">
+          <input class="gate-input" type="text" id="invite-code" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" aria-describedby="invite-code-error" oninput="clearFieldError(this)" />
+          <button type="submit" class="btn-primary gate-btn" id="invite-btn">Entrar com convite</button>
+        </div>
+        <p class="field-error gate-error" id="invite-code-error" role="alert"></p>
+      </form>
+      <p class="gate-foot">Já tem conta? <button type="button" class="link-btn" onclick="showLoginCard('login')">Entre aqui</button> · <button type="button" class="link-btn" onclick="openHelp()">Ajuda</button></p>
+    </div>
+  </main>
+
+  <main class="login-stage hidden" id="login-stage">
     <aside class="login-welcome" aria-label="Sobre o site">
       <p class="login-welcome-eyebrow">Chamado de Cthulhu · Londres, 1887</p>
       <h2 class="login-welcome-title">Tudo da sua campanha em um só lugar</h2>
@@ -27,7 +50,7 @@
         Crie seus investigadores, preencha a ficha passo a passo e leia as notas de cada sessão.
       </p>
       <ol class="login-welcome-list">
-        <li><span aria-hidden="true">1</span> Crie sua conta</li>
+        <li><span aria-hidden="true">1</span> Entre com o convite do Guardião</li>
         <li><span aria-hidden="true">2</span> Monte seu investigador em 5 passos</li>
         <li><span aria-hidden="true">3</span> Entre numa campanha e leia as notas</li>
       </ol>
@@ -59,10 +82,11 @@
         </div>
         <button type="submit" class="btn-primary">Entrar</button>
         <p class="login-help"><button type="button" class="link-btn" onclick="doForgotPassword()">Esqueci minha senha</button></p>
-        <p class="login-help">Primeira vez aqui? <button type="button" class="link-btn" onclick="switchTab('register')">Crie sua conta</button></p>
+        <p class="login-help">Primeira vez aqui? <button type="button" class="link-btn" onclick="showGate()">Tenho um convite</button></p>
       </form>
 
       <form id="tab-register" class="hidden" role="tabpanel" aria-labelledby="tab-btn-register" onsubmit="doRegister(); return false;" novalidate>
+        <p class="invite-chip" id="reg-invite-chip" role="status">Convite aceito</p>
         <div class="form-group">
           <label class="form-label" for="reg-name">Seu nome</label>
           <input class="form-input" type="text" id="reg-name" placeholder="Como quer ser chamado" autocomplete="name" required aria-describedby="reg-name-error" oninput="clearFieldError(this)" />
@@ -438,6 +462,25 @@
     </div>
     <div id="guardian-rolls" class="roll-log" aria-live="polite"></div>
     <div class="roll-log-more"><button type="button" class="btn-small" id="guardian-rolls-more" onclick="loadMoreGuardianRolls()" hidden>Ver rolagens mais antigas</button></div>
+
+    <h3 class="guardian-section-title" id="guardian-invites-title">Convites de cadastro <span class="guardian-count" id="guardian-invites-count"></span></h3>
+    <p class="page-subtitle">Ninguém cria uma conta sem um código seu. Gere um convite, mande o código ou o link para a pessoa e pronto. Cada convite vale para um número de pessoas, pode ter validade, e você cancela quando quiser. Quem já tem conta não precisa de convite.</p>
+    <form class="rolls-filters invite-form" onsubmit="createInvite(); return false;" novalidate>
+      <div class="rolls-field">
+        <label for="invite-note">Para quem é <span class="optional">(opcional)</span></label>
+        <input type="text" id="invite-note" maxlength="80" placeholder="Ex.: Marina" autocomplete="off" />
+      </div>
+      <div class="rolls-field">
+        <label for="invite-uses">Quantas pessoas</label>
+        <select id="invite-uses"><option value="1">1 pessoa</option><option value="2">2 pessoas</option><option value="3">3 pessoas</option><option value="5">5 pessoas</option><option value="10">10 pessoas</option></select>
+      </div>
+      <div class="rolls-field">
+        <label for="invite-days">Validade</label>
+        <select id="invite-days"><option value="7">7 dias</option><option value="14">14 dias</option><option value="30">30 dias</option><option value="0">Sem validade</option></select>
+      </div>
+      <button type="submit" class="btn-small primary-small" id="invite-create-btn">Gerar convite</button>
+    </form>
+    <div id="guardian-invites" class="account-list invite-list" aria-live="polite"></div>
 
     <h3 class="guardian-section-title" id="guardian-accounts-title">Contas cadastradas <span class="guardian-count" id="guardian-accounts-count"></span></h3>
     <p class="page-subtitle">Todas as contas criadas no site, inclusive as que ainda não confirmaram o e-mail ou não terminaram o perfil. Excluir uma conta apaga a pessoa, os investigadores, as fichas e os arquivos dela, e não dá para desfazer.</p>
