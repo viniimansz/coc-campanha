@@ -19,9 +19,11 @@
 
 <!-- TELA DE LOGIN -->
 <div id="login-screen" class="is-gate">
+  <!-- Fundo com a arte: fica aqui, atrás da porta e também da tela de entrar / criar conta -->
+  <div class="gate-bg" aria-hidden="true"><span class="gate-fog"></span></div>
+
   <!-- PORTA DE ENTRADA: só entra quem tem um código de convite (ou já tem conta) -->
   <main class="gate" id="gate" aria-labelledby="gate-title">
-    <div class="gate-bg" aria-hidden="true"><span class="gate-fog"></span></div>
     <header class="gate-top">
       <span class="login-ornament" aria-hidden="true"></span>
       <button type="button" class="gate-toplink" onclick="showLoginCard('login')">Já tenho conta</button>
@@ -43,7 +45,6 @@
 
   <main class="login-stage hidden" id="login-stage">
     <aside class="login-welcome" aria-label="Sobre o site">
-      <p class="login-welcome-eyebrow">Chamado de Cthulhu · Londres, 1887</p>
       <h2 class="login-welcome-title">Tudo da sua campanha em um só lugar</h2>
       <p class="login-welcome-lede">
         Crie seus investigadores, preencha a ficha passo a passo e leia as notas de cada sessão.
@@ -57,7 +58,7 @@
 
     <div class="login-card">
       <div class="login-ornament" aria-hidden="true"></div>
-      <h1 class="login-title">O Arquivo de Londres</h1>
+      <h1 class="login-title login-brand">Call <em>of</em> <span>Cthulhu</span></h1>
       <p class="login-subtitle" id="login-subtitle">Entre para ver seus investigadores e as notas da campanha.</p>
 
       <div class="tab-group" role="tablist" aria-label="Acesso">

@@ -190,13 +190,6 @@
 
   .login-welcome { max-width: 46ch; }
 
-  .login-welcome-eyebrow {
-    color: var(--text-bronze);
-    font-weight: 600;
-    font-size: 0.9375rem;
-    margin-bottom: 0.75rem;
-  }
-
   .login-welcome-title {
     font-family: var(--font-display);
     font-weight: 700;
@@ -3563,6 +3556,38 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
   .gate-form { width: 100%; }
   .gate-input { text-align: center; }
   .gate-btn { width: 100%; }
+}
+
+/* ── ENTRAR / CRIAR CONTA ────────────────────────────────────────────────
+   Continua o clima da porta: a mesma arte de fundo (o .gate-bg fica no #login-screen, atrás das duas telas),
+   mais escura onde há texto, e o cartão com um leve vidro fosco. O título do cartão é o mesmo logo da porta. */
+#login-screen:not(.is-gate) .gate-bg {
+  background-image:
+    linear-gradient(90deg, rgba(2,9,11,0.84) 0%, rgba(2,9,11,0.58) 40%, rgba(2,9,11,0.24) 100%),
+    linear-gradient(0deg, rgba(2,9,11,0.5) 0%, rgba(2,9,11,0) 45%),
+    url('/art/convite-fundo.jpg');
+}
+#login-screen:not(.is-gate) .login-card {
+  background: rgba(7,17,22,0.84);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+#login-screen:not(.is-gate) .login-welcome-title,
+#login-screen:not(.is-gate) .login-welcome-lede,
+#login-screen:not(.is-gate) .login-welcome-list li { text-shadow: 0 1px 14px rgba(0,0,0,0.85); }
+.login-title.login-brand {
+  font-family: var(--font-gate); font-weight: 900; text-transform: uppercase;
+  font-size: clamp(2.2rem, 1.7rem + 1.8vw, 2.9rem); line-height: 1.08; letter-spacing: 0.01em; color: #F3EFE4;
+  text-shadow: 0 2px 20px rgba(0,0,0,0.6), 0 0 34px rgba(111,196,178,0.18);
+}
+.login-brand span { display: block; }
+.login-brand em { font-style: normal; text-transform: lowercase; font-size: 0.62em; }
+@media (max-width: 900px) {
+  #login-screen:not(.is-gate) .gate-bg {
+    background-image:
+      linear-gradient(180deg, rgba(2,9,11,0.6) 0%, rgba(2,9,11,0.88) 100%),
+      url('/art/convite-fundo.jpg');
+    background-position: 68% 30%;
+  }
 }
 
 /* aviso "Convite aceito" no topo do formulário de criar conta */
