@@ -305,12 +305,12 @@ function moneyBlock(d) {
 
 // ---------- cabeçalhos e rodapé ----------
 function headerFirst(hasCover) {
-  return `${XML_HEAD}<w:hdr ${NS}>${hasCover ? bannerParagraph('rId1', 1, hasCover, 'Ilustração de Cthulhu sobre o mar, de asas abertas e olhos vermelhos') : para('', { sp: { before: 0, after: 0 }, mark: 2 })}</w:hdr>`;
+  return `${XML_HEAD}<w:hdr ${NS}>${hasCover ? bannerParagraph('rId1', 1, hasCover, 'Ilustração de Cthulhu, gigante e sombrio, com o olho vermelho brilhando entre nuvens de tempestade') : para('', { sp: { before: 0, after: 0 }, mark: 2 })}</w:hdr>`;
 }
 function headerDefault(d, strip) {
   const line = para(run('Ficha de Investigador', { b: true, caps: true, sz: 16, spacing: 70, color: P.teal }) + tabRun() + run(d.name, { i: true, sz: 20, color: P.ink2 }),
     { tabs: [{ val: 'right', pos: TW }], sp: { before: 90, after: 0 } });
-  return `${XML_HEAD}<w:hdr ${NS}>${strip ? bannerParagraph('rId1', 2, strip, 'Faixa com o rosto de Cthulhu') : ''}${line}</w:hdr>`;
+  return `${XML_HEAD}<w:hdr ${NS}>${strip ? bannerParagraph('rId1', 2, strip, 'Faixa com o olho vermelho de Cthulhu entre as nuvens') : ''}${line}</w:hdr>`;
 }
 function footer(d) {
   const o = { i: true, sz: 16, color: P.ink2 };
