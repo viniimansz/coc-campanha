@@ -5,7 +5,7 @@ import { clearFieldError, runBusy } from './lib/ux.js';
 import { loadCampaigns } from './campaigns/campaigns.js';
 import { loadMyCharacters } from './characters/characters.js';
 import { loadProfile } from './profile/profile.js';
-import { showRecoveryForm } from './auth/auth.js';
+import { showRecoveryForm, routeLoginScreen } from './auth/auth.js';
 
 // O link do email de recuperação volta com "type=recovery" na URL. Nesse caso
 // a pessoa já chega logada, mas precisa definir a senha antes de entrar.
@@ -18,6 +18,7 @@ export async function init() {
     });
     const { data: { session } } = await sb.auth.getSession();
     if (session) { store.currentUser = session.user; if (recuperandoSenha) showRecoveryForm(); else enterApp(); }
+    else routeLoginScreen();
     sb.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') recuperandoSenha = true;
       if (session) {
@@ -144,4 +145,5 @@ export function showLogin() {
     document.getElementById('setup-screen').style.display = 'none';
     const pass = document.getElementById('login-password');
     if (pass) pass.value = '';
+    routeLoginScreen();
   }
