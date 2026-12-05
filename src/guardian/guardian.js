@@ -13,6 +13,7 @@ let guardianAccounts = [];            // contas cadastradas (função guardiao_l
 
 export async function loadGuardianPanel() {
     loadGuardianAccounts(); // a lista de contas carrega ao lado, sem travar o resto do painel
+    loadGuardianInvites();  // e a de convites também
     await loadCampaigns();
     loadGuardianRolls();    // o histórico de rolagens também (precisa das campanhas já carregadas, para o filtro)
     const { data: chars, error } = await sb.from('characters').select('*');
@@ -340,6 +341,144 @@ export async function loadGuardianAccounts() {
           </div>`}
         </div>`;
     }).join('');
+  }
+
+// ---------- Convites de cadastro (migração 0007) ----------
+// Sem um código válido ninguém cria conta: a tela de entrada confere o código e o gatilho do banco recusa o resto.
+
+let guardianInvites = [];
+const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // sem I, L, O, 0 e 1, que se confundem na leitura
+
+// 8 caracteres sorteados pelo navegador (crypto): 31^8 = mais de 800 bilhões de combinações.
+function newInviteCode() {
+    const out = [];
+    const buf = new Uint8Array(32);
+    while (out.length < 8) {
+      crypto.getRandomValues(buf);
+      for (const b of buf) if (b < 248 && out.length < 8) out.push(INVITE_ALPHABET[b % 31]);   // 248 = 31 × 8: sem viés
+    }
+    return out.join('');
+  }
+const inviteShow = (c) => c.slice(0, 4) + '-' + c.slice(4);
+const inviteLink = (c) => window.location.origin + '/?convite=' + c;
+
+function inviteStatus(c) {
+    if (!c.ativo) return { cls: 'off', text: 'Cancelado' };
+    if ((c.usos || 0) >= c.usos_max) return { cls: 'off', text: 'Esgotado' };
+    if (c.expira_em && new Date(c.expira_em) <= new Date()) return { cls: 'off', text: 'Vencido' };
+    return { cls: 'ok', text: 'Valendo' };
+  }
+
+export async function loadGuardianInvites() {
+    const box = document.getElementById('guardian-invites');
+    if (!box) return;
+    const count = document.getElementById('guardian-invites-count');
+    const { data, error } = await sb.from('convites').select('*, convite_usos(email, criado_em)').order('criado_em', { ascending: false });
+
+    if (error) {
+      if (count) count.textContent = '';
+      // PGRST205 / 42P01: a tabela ainda não existe (a migração 0007 não foi rodada)
+      box.innerHTML = (error.code === 'PGRST205' || error.code === '42P01')
+        ? emptyState('Os convites ainda não estão ligados', 'Falta rodar a migração 0007 no SQL Editor do Supabase.')
+        : emptyState('Não foi possível carregar os convites', friendlyError(error, 'carregar os convites'),
+            '<button class="btn-small primary-small" onclick="loadGuardianInvites()">Tentar de novo</button>');
+      return;
+    }
+
+    guardianInvites = data || [];
+    const valid = guardianInvites.filter(c => inviteStatus(c).cls === 'ok').length;
+    if (count) count.textContent = guardianInvites.length ? `(${valid} valendo)` : '';
+    if (!guardianInvites.length) {
+      box.innerHTML = emptyState('Nenhum convite ainda', 'Gere o primeiro no formulário acima. Enquanto não houver convite valendo, ninguém novo consegue criar conta.');
+      return;
+    }
+
+    box.innerHTML = guardianInvites.map(c => {
+      const st = inviteStatus(c);
+      const who = (c.convite_usos || []).map(u => u.email).filter(Boolean);
+      const until = c.expira_em ? `Vale até ${accountDate(c.expira_em)}` : 'Sem validade';
+      const canToggle = st.text === 'Cancelado' || st.text === 'Valendo';
+      return `
+        <div class="account-row invite-row">
+          <div class="account-main">
+            <div class="account-name"><span class="invite-code">${esc(inviteShow(c.codigo))}</span> <span class="account-badge ${st.cls}">${st.text}</span></div>
+            <div class="account-email${c.nota ? '' : ' account-email-empty'}">${c.nota ? esc(c.nota) : 'Sem nome'}</div>
+            <div class="account-meta">
+              <span>${c.usos || 0} de ${c.usos_max} ${c.usos_max === 1 ? 'uso' : 'usos'}</span>
+              <span>${until}</span>
+              <span>Criado em ${accountDate(c.criado_em)}</span>
+            </div>
+            ${who.length ? `<div class="account-meta"><span>Entraram: ${esc(who.join(', '))}</span></div>` : ''}
+          </div>
+          <div class="account-actions">
+            <button type="button" class="btn-small primary-small" onclick="copyInvite(${jsArg(c.id)}, 'link')" aria-label="Copiar o link do convite ${esc(inviteShow(c.codigo))}">Copiar link</button>
+            <button type="button" class="btn-small" onclick="copyInvite(${jsArg(c.id)}, 'code')" aria-label="Copiar o código ${esc(inviteShow(c.codigo))}">Copiar código</button>
+            ${canToggle ? `<button type="button" class="btn-small" onclick="toggleInvite(${jsArg(c.id)})">${c.ativo ? 'Cancelar' : 'Reativar'}</button>` : ''}
+            <button type="button" class="btn-small btn-danger" onclick="deleteInvite(${jsArg(c.id)})" aria-label="Excluir o convite ${esc(inviteShow(c.codigo))}">Excluir</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+export async function createInvite() {
+    if (!store.isGuardian) return;
+    const note = (document.getElementById('invite-note').value || '').trim().slice(0, 80);
+    const usos_max = Number(document.getElementById('invite-uses').value) || 1;
+    const days = Number(document.getElementById('invite-days').value) || 0;
+    await runBusy(document.getElementById('invite-create-btn'), 'Gerando…', async () => {
+      const expira_em = days ? new Date(Date.now() + days * 864e5).toISOString() : null;
+      let codigo = '', error = null;
+      for (let i = 0; i < 3; i++) {   // colisão é quase impossível; se acontecer, sorteia outro
+        codigo = newInviteCode();
+        ({ error } = await sb.from('convites').insert({ codigo, nota: note || null, usos_max, expira_em }));
+        if (!error || error.code !== '23505') break;
+      }
+      if (error) {
+        showToast((error.code === 'PGRST205' || error.code === '42P01') ? 'Falta rodar a migração 0007 no Supabase.' : friendlyError(error, 'criar o convite'), 'error');
+        return;
+      }
+      document.getElementById('invite-note').value = '';
+      showToast(`Convite ${inviteShow(codigo)} criado. Use “Copiar link” e mande para a pessoa.`, 'success');
+      await loadGuardianInvites();
+    });
+  }
+
+export async function copyInvite(id, what) {
+    const c = guardianInvites.find(x => x.id === id);
+    if (!c) return;
+    const text = what === 'link' ? inviteLink(c.codigo) : inviteShow(c.codigo);
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(what === 'link' ? 'Link do convite copiado.' : 'Código copiado.', 'success');
+    } catch {
+      showToast('Não consegui copiar sozinho. Copie daqui: ' + text, 'info');
+    }
+  }
+
+export async function toggleInvite(id) {
+    const c = guardianInvites.find(x => x.id === id);
+    if (!c || !store.isGuardian) return;
+    const { error } = await sb.from('convites').update({ ativo: !c.ativo }).eq('id', id);
+    if (error) return showToast(friendlyError(error, 'mudar o convite'), 'error');
+    showToast(c.ativo ? 'Convite cancelado. O código deixou de valer.' : 'Convite reativado.', 'success');
+    await loadGuardianInvites();
+  }
+
+export async function deleteInvite(id) {
+    const c = guardianInvites.find(x => x.id === id);
+    if (!c || !store.isGuardian) return;
+    const ok = await confirmDialog({
+      title: `Excluir o convite ${inviteShow(c.codigo)}?`,
+      text: 'O código deixa de valer e some da lista. Quem já criou conta com ele continua com a conta.',
+      confirmLabel: 'Sim, excluir o convite',
+      cancelLabel: 'Não, voltar',
+      danger: true,
+    });
+    if (!ok) return;
+    const { error } = await sb.from('convites').delete().eq('id', id);
+    if (error) return showToast(friendlyError(error, 'excluir o convite'), 'error');
+    showToast('Convite excluído.', 'success');
+    await loadGuardianInvites();
   }
 
 // Apaga os arquivos do bucket na pasta da pessoa (fotos e PDFs). A conta já foi excluída
