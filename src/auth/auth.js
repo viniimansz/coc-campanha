@@ -138,8 +138,9 @@ export function humanizeAuthError(msg, ctx) {
     if (m.includes('not authorized')) return 'Não conseguimos enviar e-mail para esse endereço agora. Avise o Guardião para conferir o envio de e-mails do site.';
     if (m.includes('error sending') || m.includes('sending confirmation') || m.includes('sending recovery') || m.includes('smtp')) return 'Não conseguimos enviar o e-mail agora. Espere alguns minutos e tente de novo. Se continuar, avise o Guardião.';
     if (m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
-    // O gatilho do banco (migração 0007) recusou o cadastro: o Supabase esconde o motivo atrás desta frase.
-    if (m.includes('database error saving new user')) return 'O convite não foi aceito na hora de criar a conta. Ele pode ter acabado de esgotar, vencer ou ser cancelado. Peça um novo ao Guardião.';
+    // O gatilho do banco (migração 0007) recusou o cadastro. O Supabase devolve a frase do próprio gatilho
+    // (conferido em produção) ou, em algumas versões, a genérica "Database error saving new user".
+    if (m.includes('database error saving new user') || m.includes('exige um código de convite')) return 'O convite não foi aceito na hora de criar a conta. Ele pode ter acabado de esgotar, vencer ou ser cancelado. Peça um novo ao Guardião.';
     if (m.includes('password')) return 'A senha não foi aceita. Use pelo menos 6 caracteres.';
     if (m.includes('network') || m.includes('fetch') || !navigator.onLine) return 'Não conseguimos falar com o servidor. Confira sua internet e tente de novo.';
     console.error('[auth]', ctx, msg);
@@ -268,7 +269,7 @@ export async function doRegister() {
       const { error } = await sb.auth.signUp({ email, password: pass, options: { data: { display_name: name, invite_code: inviteCode } } });
       if (error) {
         // convite recusado pelo banco (esgotou, venceu ou foi cancelado no meio do caminho): volta para a porta
-        if (/database error saving new user/i.test(error.message || '')) { setInvite(''); return showGate(humanizeAuthError(error.message, 'register')); }
+        if (/database error saving new user|exige um c[oó]digo de convite/i.test(error.message || '')) { setInvite(''); return showGate(humanizeAuthError(error.message, 'register')); }
         return showError('Não foi possível criar a conta', humanizeAuthError(error.message, 'register'));
       }
       markKnownUser();
