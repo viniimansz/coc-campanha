@@ -10,6 +10,99 @@ const SUBTITLES = {
   recovery: 'Crie uma senha nova para a sua conta.',
 };
 
+// ---------- Porta de entrada (convite) ----------
+// O cadastro exige um código de convite do Guardião. A tela só confere se o código vale (função
+// convite_conferir) e leva a pessoa ao formulário; quem barra de verdade é o gatilho do banco (migração 0007).
+
+const KNOWN_KEY = 'arquivo.jaTemConta';   // este navegador já entrou antes: abre direto no "Entrar"
+const INVITE_KEY = 'arquivo.convite';     // convite aceito, guardado só até fechar a aba
+let inviteCode = '';
+
+export function normalizeInvite(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function groupInvite(c) { return c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c; }
+
+function markKnownUser() { try { localStorage.setItem(KNOWN_KEY, '1'); } catch { /* modo privado */ } }
+
+function setInvite(code) {
+  inviteCode = code || '';
+  try { if (inviteCode) sessionStorage.setItem(INVITE_KEY, inviteCode); else sessionStorage.removeItem(INVITE_KEY); } catch { /* modo privado */ }
+  const chip = document.getElementById('reg-invite-chip');
+  if (chip) { chip.textContent = inviteCode ? 'Convite aceito: ' + groupInvite(inviteCode) : ''; chip.classList.toggle('hidden', !inviteCode); }
+  const regTab = document.getElementById('tab-btn-register');
+  if (regTab) regTab.classList.toggle('hidden', !inviteCode);
+}
+
+// Mostra a porta (campo do código). "message" aparece como erro embaixo do campo.
+export function showGate(message) {
+  document.getElementById('login-screen').classList.add('is-gate');
+  document.getElementById('login-stage').classList.add('hidden');
+  document.getElementById('gate').classList.remove('hidden');
+  clearAuthError();
+  const el = document.getElementById('invite-code');
+  if (!el) return;
+  if (inviteCode) el.value = groupInvite(inviteCode);
+  clearFieldError(el);
+  if (message) setFieldError(el, message);
+  if (!window.matchMedia('(max-width: 720px)').matches) el.focus({ preventScroll: true });   // no celular o teclado taparia o título
+}
+
+// Mostra o cartão de entrar / criar conta (criar conta só com convite aceito).
+export function showLoginCard(tab = 'login') {
+  if (tab === 'register' && !inviteCode) return showGate();
+  document.getElementById('login-screen').classList.remove('is-gate');
+  document.getElementById('gate').classList.add('hidden');
+  document.getElementById('login-stage').classList.remove('hidden');
+  setInvite(inviteCode);
+  switchTab(tab);
+}
+
+// Decide o que mostrar a quem não está logado: link com convite, convite já aceito, conta conhecida ou a porta.
+export function routeLoginScreen() {
+  let link = '';
+  try {
+    const p = new URLSearchParams(window.location.search);
+    link = normalizeInvite(p.get('convite'));
+    if (p.has('convite')) { p.delete('convite'); const qs = p.toString(); window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash); }
+  } catch { /* URL estranha: segue sem o link */ }
+  if (link.length >= 6) {
+    const el = document.getElementById('invite-code');
+    if (el) el.value = groupInvite(link);
+    showGate();
+    return submitInvite();
+  }
+  try { const saved = sessionStorage.getItem(INVITE_KEY); if (saved && !inviteCode) inviteCode = saved; } catch { /* modo privado */ }
+  if (inviteCode) return showLoginCard('register');
+  let known = false;
+  try { known = !!localStorage.getItem(KNOWN_KEY); } catch { /* modo privado */ }
+  return known ? showLoginCard('login') : showGate();
+}
+
+export async function submitInvite() {
+  const el = document.getElementById('invite-code');
+  if (!el) return;
+  clearFieldError(el);
+  const code = normalizeInvite(el.value);
+  if (code.length < 6) { setFieldError(el, 'Digite o código de convite que o Guardião te enviou.'); return el.focus(); }
+  const wait = msUntilAllowed('invite');
+  if (wait > 0) return setFieldError(el, 'Foram muitos códigos errados seguidos. Espere ' + waitText(wait) + ' e tente de novo.');
+  await runBusy(document.getElementById('invite-btn'), 'Conferindo…', async () => {
+    const { data, error } = await sb.rpc('convite_conferir', { p_codigo: code });
+    if (error) {
+      // PGRST202: a função não existe (a migração 0007 não foi rodada no Supabase)
+      if (error.code === 'PGRST202') return setFieldError(el, 'O cadastro por convite ainda não foi ligado no servidor. Avise o Guardião.');
+      return setFieldError(el, humanizeAuthError(error.message, 'invite'));
+    }
+    if (data !== true) {
+      noteAttempt('invite');
+      return setFieldError(el, 'Esse código não vale. Confira se digitou certo. Ele pode ter vencido, esgotado ou sido cancelado. Peça outro ao Guardião.');
+    }
+    forgetAttempts('invite');
+    setInvite(code);
+    showToast('Convite aceito. Agora crie a sua conta.', 'success');
+    showLoginCard('register');
+  });
+}
+
 // ---------- Mensagens (topo do cartão) ----------
 
 export function clearAuthError() {
@@ -45,6 +138,8 @@ export function humanizeAuthError(msg, ctx) {
     if (m.includes('not authorized')) return 'Não conseguimos enviar e-mail para esse endereço agora. Avise o Guardião para conferir o envio de e-mails do site.';
     if (m.includes('error sending') || m.includes('sending confirmation') || m.includes('sending recovery') || m.includes('smtp')) return 'Não conseguimos enviar o e-mail agora. Espere alguns minutos e tente de novo. Se continuar, avise o Guardião.';
     if (m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+    // O gatilho do banco (migração 0007) recusou o cadastro: o Supabase esconde o motivo atrás desta frase.
+    if (m.includes('database error saving new user')) return 'O convite não foi aceito na hora de criar a conta. Ele pode ter acabado de esgotar, vencer ou ser cancelado. Peça um novo ao Guardião.';
     if (m.includes('password')) return 'A senha não foi aceita. Use pelo menos 6 caracteres.';
     if (m.includes('network') || m.includes('fetch') || !navigator.onLine) return 'Não conseguimos falar com o servidor. Confira sua internet e tente de novo.';
     console.error('[auth]', ctx, msg);
@@ -60,6 +155,7 @@ const RATE_RULES = {
   login:    { max: 5, windowMs: 5 * 60e3, gapMs: 0 },         // só erros de senha contam
   register: { max: 3, windowMs: 10 * 60e3, gapMs: 0 },
   reset:    { max: 3, windowMs: 10 * 60e3, gapMs: 30e3 },     // mínimo de 30 s entre dois pedidos de link
+  invite:   { max: 8, windowMs: 5 * 60e3, gapMs: 0 },         // só códigos errados contam
 };
 
 function readAttempts() {
@@ -142,7 +238,7 @@ export async function doLogin() {
     const btn = document.querySelector('#tab-login .btn-primary');
     await runBusy(btn, 'Entrando…', async () => {
       const { error } = await sb.auth.signInWithPassword({ email, password: pass });
-      if (!error) return forgetAttempts('login');
+      if (!error) { markKnownUser(); return forgetAttempts('login'); }
       // Só erro de senha/e-mail conta: falha de rede ou limite do servidor não é culpa de quem digitou.
       if (/invalid|credentials|not confirmed/i.test(error.message || '')) noteAttempt('login');
       showError('Não foi possível entrar', humanizeAuthError(error.message, 'login'));
@@ -151,6 +247,7 @@ export async function doLogin() {
 
 export async function doRegister() {
     clearAuthError();
+    if (!inviteCode) return showGate();   // sem convite não há cadastro (o banco também confere)
     const nameEl = document.getElementById('reg-name');
     const emailEl = document.getElementById('reg-email');
     const passEl = document.getElementById('reg-password');
@@ -168,8 +265,14 @@ export async function doRegister() {
     const btn = document.querySelector('#tab-register .btn-primary');
     await runBusy(btn, 'Criando conta…', async () => {
       noteAttempt('register'); // cada cadastro gera um e-mail de confirmação, que tem cota no servidor
-      const { error } = await sb.auth.signUp({ email, password: pass, options: { data: { display_name: name } } });
-      if (error) return showError('Não foi possível criar a conta', humanizeAuthError(error.message, 'register'));
+      const { error } = await sb.auth.signUp({ email, password: pass, options: { data: { display_name: name, invite_code: inviteCode } } });
+      if (error) {
+        // convite recusado pelo banco (esgotou, venceu ou foi cancelado no meio do caminho): volta para a porta
+        if (/database error saving new user/i.test(error.message || '')) { setInvite(''); return showGate(humanizeAuthError(error.message, 'register')); }
+        return showError('Não foi possível criar a conta', humanizeAuthError(error.message, 'register'));
+      }
+      markKnownUser();
+      setInvite('');
       switchTab('login');
       document.getElementById('login-email').value = email;
       document.getElementById('login-password').value = '';
@@ -203,6 +306,9 @@ export async function doForgotPassword() {
 // Chamado quando a pessoa volta pelo link do e-mail de recuperação.
 export function showRecoveryForm() {
     document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('login-screen').classList.remove('is-gate');
+    document.getElementById('gate').classList.add('hidden');
+    document.getElementById('login-stage').classList.remove('hidden');
     document.getElementById('app').style.display = 'none';
     document.getElementById('setup-screen').style.display = 'none';
     document.querySelector('.tab-group').classList.add('hidden');
@@ -275,6 +381,7 @@ export function updatePwdStrength() {
   }
 
 export function switchTab(tab) {
+    if (tab === 'register' && !inviteCode) return showGate();
     const login = tab === 'login';
     document.getElementById('tab-login').classList.toggle('hidden', !login);
     document.getElementById('tab-register').classList.toggle('hidden', login);
