@@ -14,14 +14,11 @@ const SUBTITLES = {
 // O cadastro exige um código de convite do Guardião. A tela só confere se o código vale (função
 // convite_conferir) e leva a pessoa ao formulário; quem barra de verdade é o gatilho do banco (migração 0007).
 
-const KNOWN_KEY = 'arquivo.jaTemConta';   // este navegador já entrou antes: abre direto no "Entrar"
 const INVITE_KEY = 'arquivo.convite';     // convite aceito, guardado só até fechar a aba
 let inviteCode = '';
 
 export function normalizeInvite(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function groupInvite(c) { return c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c; }
-
-function markKnownUser() { try { localStorage.setItem(KNOWN_KEY, '1'); } catch { /* modo privado */ } }
 
 function setInvite(code) {
   inviteCode = code || '';
@@ -56,7 +53,8 @@ export function showLoginCard(tab = 'login') {
   switchTab(tab);
 }
 
-// Decide o que mostrar a quem não está logado: link com convite, convite já aceito, conta conhecida ou a porta.
+// Decide o que mostrar a quem não está logado: link com convite, convite já aceito ou a porta (a tela do convite
+// é sempre a primeira, mesmo para quem já tem conta; essa pessoa usa "Já tenho conta").
 export function routeLoginScreen() {
   let link = '';
   try {
@@ -72,9 +70,7 @@ export function routeLoginScreen() {
   }
   try { const saved = sessionStorage.getItem(INVITE_KEY); if (saved && !inviteCode) inviteCode = saved; } catch { /* modo privado */ }
   if (inviteCode) return showLoginCard('register');
-  let known = false;
-  try { known = !!localStorage.getItem(KNOWN_KEY); } catch { /* modo privado */ }
-  return known ? showLoginCard('login') : showGate();
+  return showGate();
 }
 
 export async function submitInvite() {
@@ -239,7 +235,7 @@ export async function doLogin() {
     const btn = document.querySelector('#tab-login .btn-primary');
     await runBusy(btn, 'Entrando…', async () => {
       const { error } = await sb.auth.signInWithPassword({ email, password: pass });
-      if (!error) { markKnownUser(); return forgetAttempts('login'); }
+      if (!error) return forgetAttempts('login');
       // Só erro de senha/e-mail conta: falha de rede ou limite do servidor não é culpa de quem digitou.
       if (/invalid|credentials|not confirmed/i.test(error.message || '')) noteAttempt('login');
       showError('Não foi possível entrar', humanizeAuthError(error.message, 'login'));
@@ -272,7 +268,6 @@ export async function doRegister() {
         if (/database error saving new user|exige um c[oó]digo de convite/i.test(error.message || '')) { setInvite(''); return showGate(humanizeAuthError(error.message, 'register')); }
         return showError('Não foi possível criar a conta', humanizeAuthError(error.message, 'register'));
       }
-      markKnownUser();
       setInvite('');
       switchTab('login');
       document.getElementById('login-email').value = email;
