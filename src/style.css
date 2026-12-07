@@ -3633,3 +3633,5 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 .roster-card-main { flex: 1; }
 .roster-card-actions { margin-top: auto; }
 .roster-card-actions .btn-small { white-space: normal; line-height: 1.25; min-height: 40px; }
+.campaign-detail-tools { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.guardian-section-actions { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; }
