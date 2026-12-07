@@ -11,6 +11,18 @@ import { showRecoveryForm, routeLoginScreen } from './auth/auth.js';
 // a pessoa já chega logada, mas precisa definir a senha antes de entrar.
 let recuperandoSenha = /type=recovery/.test(window.location.hash + window.location.search);
 
+// O Supabase avisa do mesmo login várias vezes (INITIAL_SESSION ao assinar, SIGNED_IN quando a aba volta ao foco,
+// TOKEN_REFRESHED...). Antes cada aviso refazia a entrada inteira: 14 consultas ao banco só para abrir o site, em vez de 4.
+// Agora a entrada roda uma vez por conta; sair do site limpa a marca.
+let enteredUserId = null;
+
+// Quem já tinha o perfil completo na última visita vê o app na hora (com "Carregando…" no lugar das listas), em vez de
+// uma tela vazia até o banco responder. Quem ainda vai preencher o perfil não usa o atalho. Guarda só o id da conta.
+const PROFILE_READY_KEY = 'arquivo.perfilPronto';
+const profileReadyFor = (id) => { try { return localStorage.getItem(PROFILE_READY_KEY) === id; } catch { return false; } };
+const markProfileReady = (id) => { try { localStorage.setItem(PROFILE_READY_KEY, id); } catch { /* sem armazenamento: só perde o atalho */ } };
+const clearProfileReady = () => { try { localStorage.removeItem(PROFILE_READY_KEY); } catch { /* idem */ } };
+
 export async function init() {
     window.addEventListener('senha-redefinida', () => {
       recuperandoSenha = false;
@@ -23,45 +35,73 @@ export async function init() {
       if (event === 'PASSWORD_RECOVERY') recuperandoSenha = true;
       if (session) {
         store.currentUser = session.user;
-        if (recuperandoSenha) showRecoveryForm(); else enterApp();
+        if (recuperandoSenha) showRecoveryForm();
+        else if (enteredUserId !== session.user.id) enterApp();   // o mesmo login de novo (aba que volta, token renovado) não refaz a entrada
       }
-      else { store.currentUser = null; showLogin(); }
+      else { enteredUserId = null; clearProfileReady(); store.currentUser = null; showLogin(); }
     });
   }
 
+// Os botões só do Guardião já aparecem na entrada (não dependem do banco), para o menu não "crescer" depois que o perfil chega
+function showGuardianTools() {
+    if (!store.isGuardian) return;
+    document.getElementById('guardian-nav-btn').classList.remove('hidden');
+    document.getElementById('guardian-badge-char').classList.remove('hidden');
+    document.getElementById('notes-guardian-form').classList.remove('hidden');
+    document.getElementById('mnav-guardian').classList.remove('hidden');
+  }
+
 export function enterApp() {
+    enteredUserId = store.currentUser.id;
     store.isGuardian = store.currentUser.email === GUARDIAN_EMAIL;
     document.getElementById('login-screen').style.display = 'none';
+    showGuardianTools();
     checkProfileSetup();
   }
 
+// Campanhas e investigadores não dependem do perfil: as consultas saem juntas, e só o desenho da lista de investigadores
+// espera as campanhas (os cartões mostram o nome da campanha). Antes era perfil → campanhas → investigadores, um de cada vez.
+function startLoadingLists() {
+    const campaigns = loadCampaigns();
+    return { campaigns, characters: loadMyCharacters(campaigns) };
+  }
+
+function showAppShell() {
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+  }
+
 export async function checkProfileSetup() {
-    const { data } = await sb.from('profiles').select('*').eq('user_id', store.currentUser.id).maybeSingle();
+    const uid = store.currentUser.id;
+    const lists = startLoadingLists();
+    if (profileReadyFor(uid)) showAppShell();
+    const { data, error } = await sb.from('profiles').select('*').eq('user_id', uid).maybeSingle();
+    if (!store.currentUser || store.currentUser.id !== uid) return;   // saiu do site enquanto o banco respondia
+
+    // Falha de rede não é "perfil vazio": não manda quem já tem conta para a tela de cadastro do perfil.
+    // O app abre e o perfil é pedido de novo logo em seguida (finishEnteringApp → loadProfile).
+    if (error) showToast(friendlyError(error, 'carregar o seu perfil'), 'error');
     store.profileData = data || {};
 
-    if (!store.profileData.display_name || !store.profileData.nickname) {
+    if (!error && (!store.profileData.display_name || !store.profileData.nickname)) {
+      clearProfileReady();
       document.getElementById('app').style.display = 'none';
       document.getElementById('setup-screen').style.display = 'flex';
       document.getElementById('setup-avatar-preview').src = store.profileData.avatar_url || defaultAvatarSvg();
       return;
     }
 
-    document.getElementById('setup-screen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    finishEnteringApp();
+    if (!error) markProfileReady(uid);
+    showAppShell();
+    finishEnteringApp({ lists, profileLoaded: !error });
   }
 
-export function finishEnteringApp() {
-    if (store.isGuardian) {
-      document.getElementById('guardian-nav-btn').classList.remove('hidden');
-      document.getElementById('guardian-badge-char').classList.remove('hidden');
-      document.getElementById('notes-guardian-form').classList.remove('hidden');
-      document.getElementById('mnav-guardian').classList.remove('hidden');
-    }
-    loadCampaigns().then(() => {
-      loadMyCharacters();
-    });
-    loadProfile();
+// "ctx" só vem da entrada normal (checkProfileSetup): as listas já foram pedidas e o perfil já foi lido.
+// Quem chama sem nada (o fim do cadastro do perfil) pede tudo de novo, porque o perfil acabou de mudar.
+export function finishEnteringApp(ctx) {
+    showGuardianTools();
+    if (!(ctx && ctx.lists)) startLoadingLists();
+    loadProfile(ctx && ctx.profileLoaded ? { cached: true } : undefined);
   }
 
 export function handleSetupAvatarChange(event) {
@@ -133,6 +173,7 @@ export async function completeSetup() {
       }
 
       store.profileAvatarFile = null;
+      markProfileReady(store.currentUser.id);
       document.getElementById('setup-screen').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       finishEnteringApp();
