@@ -344,6 +344,9 @@
     <div id="campaigns-list-view">
       <h2 class="page-title">Campanhas</h2>
       <p class="page-subtitle">Escolha uma campanha para ver os investigadores e as notas das sessões.</p>
+      <div class="campaigns-guardian-tools hidden" id="campaigns-guardian-tools">
+        <button type="button" class="btn-small primary-small" onclick="goNewCampaign()">+ Nova campanha</button>
+      </div>
 
       <div class="search-field" role="search">
         <label class="visually-hidden" for="campaign-search">Buscar campanha</label>
@@ -365,6 +368,9 @@
 
       <h3 class="campaign-detail-title" id="campaign-detail-title">—</h3>
       <p class="campaign-detail-desc" id="campaign-detail-desc"></p>
+      <div class="campaign-detail-tools hidden" id="campaign-detail-tools">
+        <button type="button" class="btn-small primary-small" onclick="editCurrentCampaign()">Editar campanha (capa, nome e descrição)</button>
+      </div>
 
       <div class="profile-section-title">Investigadores</div>
       <div id="campaign-roster" class="campaign-roster"></div>

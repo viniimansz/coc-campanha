@@ -3622,3 +3622,14 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
   font-family: var(--font-body); font-size: 1rem; color: var(--text-primary);
 }
 .rolls-field .optional { font-weight: 400; color: var(--text-muted); }
+/* Ferramentas do Guardião na lista e na página da campanha, nota com botão de excluir, cartão do investigador com dois botões */
+.campaigns-guardian-tools { margin: 0 0 1.25rem; }
+.campaign-detail-tools { margin: -0.9rem 0 1.6rem; }
+.note-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-top: 1rem; }
+.note-foot .note-date { margin-top: 0; }
+.roster-card-actions { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
+.roster-card-actions .guardian-nosheet { text-align: center; }
+.roster-card { display: flex; flex-direction: column; }
+.roster-card-main { flex: 1; }
+.roster-card-actions { margin-top: auto; }
+.roster-card-actions .btn-small { white-space: normal; line-height: 1.25; min-height: 40px; }
