@@ -1,0 +1,11 @@
+Fontes do site, hospedadas aqui para a primeira tela não depender de outro domínio.
+
+- Inter (variável, 400 a 700): https://github.com/rsms/inter — SIL Open Font License 1.1
+- Cormorant Garamond (700): https://github.com/CatharsisFonts/Cormorant — SIL Open Font License 1.1
+- Uncial Antiqua (400): https://fonts.google.com/specimen/Uncial+Antiqua — SIL Open Font License 1.1
+
+Os arquivos .woff2 são as mesmas versões que o Google Fonts entregava (Inter v20, Cormorant Garamond v21, Uncial Antiqua v22).
+Cada fonte tem duas faixas: "latin" (português e inglês, baixada sempre) e "latin-ext" (letras como ł, ő, ş, baixada só quando aparece uma).
+Os intervalos de caracteres (unicode-range) estão no começo de src/style.css.
+
+Para trocar uma fonte: ponha o novo .woff2 aqui, ajuste o @font-face em src/style.css e o <link rel="preload"> em index.html.
