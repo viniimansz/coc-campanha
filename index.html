@@ -8,10 +8,12 @@
   <meta name="description" content="O Arquivo de Londres: fichas, campanhas e notas de sessão para o RPG Chamado de Cthulhu." />
   <title>O Arquivo de Londres · Chamado de Cthulhu</title>
   <link rel="icon" type="image/png" href="./favicon.png" />
-  <!-- Cormorant Garamond (títulos grandes) e Inter (todo o resto). Uncial Antiqua (letras de manuscrito antigo, no clima de Call of Cthulhu) só no título das telas de convite e de entrar -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Cormorant Garamond (títulos grandes) e Inter (todo o resto). Uncial Antiqua (letras de manuscrito antigo, no clima de Call of Cthulhu) só no título das telas de convite e de entrar.
+       As fontes ficam no próprio site (src/fonts, @font-face no começo de src/style.css) e as da primeira tela já são pedidas aqui, sem esperar o CSS ser lido.
+       O "crossorigin" é obrigatório mesmo sendo do mesmo domínio: sem ele o navegador baixa a fonte duas vezes. -->
+  <link rel="preload" href="/src/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/src/fonts/cormorant-garamond-700-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/src/fonts/uncial-antiqua-latin.woff2" as="font" type="font/woff2" crossorigin />
 </head>
 <body>
 
