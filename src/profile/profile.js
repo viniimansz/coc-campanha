@@ -9,9 +9,15 @@ let profileDirty = false;
 registerDirtyCheck(() => profileDirty && !document.getElementById('profile-edit-card').classList.contains('hidden'));
 document.getElementById('profile-edit-card').addEventListener('input', () => { profileDirty = true; });
 
-export async function loadProfile() {
-    const { data } = await sb.from('profiles').select('*').eq('user_id', store.currentUser.id).maybeSingle();
-    store.profileData = data || {};
+// { cached: true }: a entrada no site acabou de ler o perfil (store.profileData), então não pede de novo ao banco.
+// Sem argumento (clicar em "Cancelar", abrir a página Perfil) lê do banco, como sempre.
+export async function loadProfile(opts) {
+    if (opts && opts.cached === true) {
+      store.profileData = store.profileData || {};
+    } else {
+      const { data } = await sb.from('profiles').select('*').eq('user_id', store.currentUser.id).maybeSingle();
+      store.profileData = data || {};
+    }
     store.profileAvatarFile = null;
     store.profileCoverFile = null;
     profileDirty = false;
@@ -38,7 +44,9 @@ export async function loadProfile() {
       coverContainer.innerHTML = `<div class="profile-cover-placeholder">Sem capa definida</div>`;
     }
 
-    loadProfileCharGrid();
+    // Na entrada ({ cached: true }) a página Perfil nem está aberta, e os investigadores já estão sendo pedidos: sem pedir de novo.
+    // (Abrir a página Perfil chama loadProfile() sem argumento e monta a lista nessa hora.)
+    if (!(opts && opts.cached === true)) loadProfileCharGrid();
     setProfileEditMode(false);
   }
 
