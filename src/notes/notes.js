@@ -1,7 +1,9 @@
 import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
-import { showToast, esc, friendlyError, emptyState } from '../lib/utils.js';
-import { runBusy, setFieldError, clearFieldError } from '../lib/ux.js';
+import { showToast, esc, jsArg, friendlyError, emptyState } from '../lib/utils.js';
+import { runBusy, setFieldError, clearFieldError, confirmDialog } from '../lib/ux.js';
+
+let noteTitles = {}; // id da nota -> título, para a confirmação de exclusão
 
 export async function loadNotes() {
     const campaignId = store.currentCampaignId;
@@ -24,14 +26,45 @@ export async function loadNotes() {
       return;
     }
 
-    list.innerHTML = data.map(n => `
+    noteTitles = {};
+    data.forEach(n => { noteTitles[n.id] = n.title; });
+    list.innerHTML = data.map(n => {
+      const date = `<div class="note-date">${new Date(n.created_at).toLocaleDateString('pt-BR', { day:'2-digit', month:'long', year:'numeric' })}</div>`;
+      // O Guardião ganha o botão de excluir ao lado da data; para os outros o cartão fica como era
+      const foot = store.isGuardian
+        ? `<div class="note-foot">
+            <button type="button" class="btn-small btn-danger" onclick="deleteNote(${jsArg(n.id)})" aria-label="Excluir a nota ${esc(n.title)}">Excluir nota</button>
+            ${date}
+          </div>`
+        : date;
+      return `
       <article class="note-card">
         <div class="note-session">${esc(n.session || 'Nota geral')}</div>
         <h4 class="note-title">${esc(n.title)}</h4>
         <div class="note-content">${esc(n.content)}</div>
-        <div class="note-date">${new Date(n.created_at).toLocaleDateString('pt-BR', { day:'2-digit', month:'long', year:'numeric' })}</div>
+        ${foot}
       </article>
-    `).join('');
+    `;
+    }).join('');
+  }
+
+export async function deleteNote(id) {
+    if (!store.isGuardian) return;
+    const title = noteTitles[id] || 'esta nota';
+    const ok = await confirmDialog({
+      title: `Excluir a nota “${title}”?`,
+      text: 'A nota some da campanha para todos os jogadores e não dá para desfazer.',
+      confirmLabel: 'Sim, excluir a nota',
+      cancelLabel: 'Não, voltar',
+      danger: true,
+    });
+    if (!ok) return;
+    // .select('id') confirma que a nota foi mesmo apagada (sem permissão, o Supabase devolve "sucesso" com 0 linhas)
+    const { data, error } = await sb.from('notes').delete().eq('id', id).select('id');
+    if (error) { showToast(friendlyError(error, 'excluir a nota'), 'error'); return; }
+    if (!data || !data.length) { showToast('A nota não foi excluída: ela já não existe ou o banco não permitiu.', 'error'); }
+    else showToast('Nota excluída.', 'success');
+    loadNotes();
   }
 
 export async function saveNote() {
