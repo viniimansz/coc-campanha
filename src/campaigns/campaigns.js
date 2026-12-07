@@ -71,6 +71,12 @@ export function editCurrentCampaign() {
     openEditCampaignModal(store.currentCampaignId);
   }
 
+// Atalho do botão "Excluir campanha" da página da campanha
+export function deleteCurrentCampaign() {
+    if (!store.isGuardian || !store.currentCampaignId) return;
+    deleteCampaign(store.currentCampaignId);
+  }
+
 // Do botão "Nova campanha" da lista de campanhas: o formulário fica no Painel do Guardião
 export function goNewCampaign() {
     if (!store.isGuardian) return;
@@ -283,4 +289,82 @@ export async function removeFromCampaign(charId) {
       showToast(`${charName} saiu da campanha.`, 'success');
     }
     loadCampaignRoster();
+  }
+
+let deletingCampaign = false; // evita começar uma segunda exclusão enquanto a primeira ainda roda
+
+// Caminho do arquivo da capa dentro do bucket (a partir do endereço público), ou null se não for do Storage
+function coverPathOf(url) {
+    const marker = '/object/public/characters/';
+    const s = String(url || '');
+    const i = s.indexOf(marker);
+    return i < 0 ? null : decodeURIComponent(s.slice(i + marker.length).split('?')[0]);
+  }
+
+// O Guardião apaga a campanha inteira. As notas dela são apagadas junto; os investigadores só saem da campanha (continuam com os jogadores).
+// O banco não apaga em cascata (as chaves de characters e notes não têm ON DELETE), então a ordem importa: investigadores, notas e por último a campanha.
+export async function deleteCampaign(campaignId) {
+    if (!store.isGuardian || deletingCampaign) return;
+    const camp = store.allCampaigns.find(c => c.id === campaignId);
+    if (!camp) return;
+
+    // Conta o que vai junto para a confirmação dizer a verdade
+    const [chars, notes] = await Promise.all([
+      sb.from('characters').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId),
+      sb.from('notes').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId),
+    ]);
+    const countError = chars.error || notes.error;
+    if (countError) { showToast(friendlyError(countError, 'conferir a campanha'), 'error'); return; }
+    const nChars = chars.count || 0;
+    const nNotes = notes.count || 0;
+
+    const parts = [`A campanha “${camp.name}” será apagada para sempre.`];
+    if (nChars) parts.push(`${nChars} investigador${nChars === 1 ? '' : 'es'} ${nChars === 1 ? 'sai' : 'saem'} da campanha, mas continua${nChars === 1 ? '' : 'm'} existindo com a ficha e o jogador.`);
+    if (nNotes) parts.push(`${nNotes} nota${nNotes === 1 ? '' : 's'} de sessão ${nNotes === 1 ? 'será apagada' : 'serão apagadas'} e não dá para recuperar.`);
+    if (!nChars && !nNotes) parts.push('Ela está vazia: não tem investigadores nem notas.');
+    const ok = await confirmDialog({
+      title: `Excluir a campanha “${camp.name}”?`,
+      text: parts.join(' '),
+      confirmLabel: 'Sim, excluir a campanha',
+      cancelLabel: 'Não, voltar',
+      danger: true,
+    });
+    if (!ok) return;
+
+    deletingCampaign = true;
+    try {
+      if (nChars) {
+        const { error } = await sb.from('characters').update({ campaign_id: null }).eq('campaign_id', campaignId);
+        if (error) { showToast(friendlyError(error, 'tirar os investigadores da campanha'), 'error'); return; }
+      }
+      if (nNotes) {
+        const { error } = await sb.from('notes').delete().eq('campaign_id', campaignId);
+        if (error) { showToast(`${friendlyError(error, 'apagar as notas da campanha')} A campanha não foi excluída.`, 'error'); await refreshAfterCampaignChange(campaignId, false); return; }
+      }
+      // .select('id') confirma que a campanha sumiu (sem permissão, o Supabase devolve "sucesso" com 0 linhas)
+      const { data, error } = await sb.from('campaigns').delete().eq('id', campaignId).select('id');
+      if (error || !data || !data.length) {
+        const why = error ? friendlyError(error, 'excluir a campanha') : 'O banco não permitiu excluir a campanha.';
+        showToast(`${why} ${nChars ? 'Os investigadores já saíram dela. ' : ''}${nNotes ? 'As notas já foram apagadas.' : ''}`.trim(), 'error');
+        await refreshAfterCampaignChange(campaignId, false);
+        return;
+      }
+      // A capa no Storage some junto (se não der, só sobra um arquivo solto: nunca bloqueia a exclusão)
+      const coverPath = coverPathOf(camp.cover_url);
+      if (coverPath) { try { await sb.storage.from('characters').remove([coverPath]); } catch (e) { console.error('[erro] ao apagar a capa', e); } }
+      showToast(`Campanha “${camp.name}” excluída.`, 'success');
+      await refreshAfterCampaignChange(campaignId, true);
+    } finally {
+      deletingCampaign = false;
+    }
+  }
+
+// Depois de excluir (ou de uma exclusão que parou no meio): recarrega a lista e fecha a página da campanha se ela era a aberta
+async function refreshAfterCampaignChange(campaignId, deleted) {
+    await loadCampaigns();
+    if (store.currentCampaignId === campaignId) {
+      if (deleted) closeCampaignDetail(); else { loadCampaignRoster(); loadNotes(); }
+    }
+    const guardianPage = document.getElementById('page-guardian');
+    if (guardianPage && guardianPage.classList.contains('active')) loadGuardianPanel();
   }
