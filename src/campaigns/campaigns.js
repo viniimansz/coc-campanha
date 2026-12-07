@@ -1,13 +1,15 @@
 import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
 import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile, safeFileExt } from '../lib/utils.js';
-import { runBusy, setFieldError, clearFieldError } from '../lib/ux.js';
+import { runBusy, setFieldError, clearFieldError, confirmDialog } from '../lib/ux.js';
 import { loadNotes } from '../notes/notes.js';
 import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
 
 let editCampaignId = null;
 
 let editCampaignCoverFile = null;
+
+let rosterNames = {}; // id do investigador -> nome, para a confirmação de "Tirar da campanha"
 
 
 
@@ -63,6 +65,20 @@ export function openEditCampaignModal(campaignId) {
     document.getElementById('edit-campaign-modal').classList.add('open');
   }
 
+// Atalho do botão "Editar campanha" da página da campanha (só o Guardião o vê; o banco confere de novo)
+export function editCurrentCampaign() {
+    if (!store.isGuardian || !store.currentCampaignId) return;
+    openEditCampaignModal(store.currentCampaignId);
+  }
+
+// Do botão "Nova campanha" da lista de campanhas: o formulário fica no Painel do Guardião
+export function goNewCampaign() {
+    if (!store.isGuardian) return;
+    window.showPage('guardian');
+    const name = document.getElementById('new-campaign-name');
+    if (name) { name.scrollIntoView({ block: 'center' }); name.focus({ preventScroll: true }); }
+  }
+
 export function closeEditCampaignModal() {
     document.getElementById('edit-campaign-modal').classList.remove('open');
     editCampaignId = null;
@@ -104,19 +120,25 @@ export async function saveEditCampaign() {
       const payload = { name, description: desc };
       if (coverUrl) payload.cover_url = coverUrl;
 
-      const { error } = await sb.from('campaigns').update(payload).eq('id', editCampaignId);
+      // .select('id') confirma que o banco de fato mexeu na linha (sem permissão, o Supabase devolve "sucesso" com 0 linhas)
+      const { data: saved, error } = await sb.from('campaigns').update(payload).eq('id', editCampaignId).select('id');
       if (error) { showToast(friendlyError(error, 'salvar a campanha'), 'error'); return; }
+      if (!saved || !saved.length) { showToast('Não foi possível salvar a campanha: o banco não aceitou a alteração.', 'error'); return; }
 
+      const savedId = editCampaignId;
       showToast('Campanha atualizada.', 'success');
       closeEditCampaignModal();
       await loadCampaigns();
-      loadGuardianPanel();
+      if (store.currentCampaignId === savedId) paintCampaignHeader(); // a página da campanha está aberta: atualiza título, descrição e capa
+      const guardianPage = document.getElementById('page-guardian');
+      if (guardianPage && guardianPage.classList.contains('active')) loadGuardianPanel();
     });
   }
 
 export async function renderCampaignsList() {
     await loadCampaigns();
     const grid = document.getElementById('campaigns-grid');
+    document.getElementById('campaigns-guardian-tools').classList.toggle('hidden', !store.isGuardian);
 
     if (!store.allCampaigns.length) {
       grid.innerHTML = emptyState('Ainda não há campanhas', store.isGuardian ? 'Crie a primeira no Painel do Guardião.' : 'Quando o Guardião criar uma, ela aparece aqui.');
@@ -145,9 +167,9 @@ export async function renderCampaignsList() {
     }).join('');
   }
 
-export function openCampaignDetail(campaignId) {
-    store.currentCampaignId = campaignId;
-    const camp = store.allCampaigns.find(c => c.id === campaignId);
+// Título, descrição, capa e ferramentas do Guardião no topo da página da campanha aberta
+function paintCampaignHeader() {
+    const camp = store.allCampaigns.find(c => c.id === store.currentCampaignId);
     document.getElementById('campaign-detail-title').textContent = camp ? camp.name : '—';
     document.getElementById('campaign-detail-desc').textContent = camp ? (camp.description || '') : '';
     document.title = (camp ? camp.name : 'Campanha') + ' · O Arquivo de Londres';
@@ -160,6 +182,13 @@ export function openCampaignDetail(campaignId) {
       banner.style.backgroundImage = 'none';
       banner.textContent = '🦑';
     }
+
+    document.getElementById('campaign-detail-tools').classList.toggle('hidden', !store.isGuardian);
+  }
+
+export function openCampaignDetail(campaignId) {
+    store.currentCampaignId = campaignId;
+    paintCampaignHeader();
 
     const noteSearch = document.getElementById('note-search');
     if (noteSearch) noteSearch.value = '';
@@ -187,9 +216,14 @@ export async function loadCampaignRoster() {
     const { data } = await sb.from('characters').select('id, name, occupation, avatar_url, user_id').eq('campaign_id', campaignId);
 
     if (!data || data.length === 0) {
-      roster.innerHTML = emptyState('Nenhum investigador nesta campanha ainda', 'Abra um investigador seu e escolha esta campanha no campo “Campanha”.');
+      rosterNames = {};
+      roster.innerHTML = emptyState('Nenhum investigador nesta campanha ainda', store.isGuardian
+        ? 'Para trazer um investigador, use o seletor de campanha no cartão dele, no Painel do Guardião.'
+        : 'Abra um investigador seu e escolha esta campanha no campo “Campanha”.');
       return;
     }
+    rosterNames = {};
+    data.forEach(c => { rosterNames[c.id] = c.name || 'este investigador'; });
 
     const userIds = [...new Set(data.map(c => c.user_id).filter(Boolean))];
     let profilesById = {};
@@ -208,7 +242,9 @@ export async function loadCampaignRoster() {
       const actions = store.isGuardian ? `
         <div class="roster-card-actions">${withSheet.has(c.id)
           ? `<button type="button" class="btn-small primary-small" onclick="openSheetViewer(${jsArg(c.id)})" aria-label="Abrir a ficha de ${esc(charName)}">Abrir ficha</button>`
-          : '<span class="guardian-nosheet">Sem ficha digital</span>'}</div>` : '';
+          : '<span class="guardian-nosheet">Sem ficha digital</span>'}
+          <button type="button" class="btn-small" onclick="removeFromCampaign(${jsArg(c.id)})" aria-label="Tirar ${esc(charName)} desta campanha">Tirar da campanha</button>
+        </div>` : '';
       return `
       <div class="roster-card">
         <div class="roster-card-main" onclick="openPublicProfile(${jsArg(c.user_id)})" aria-label="Ver o perfil de quem joga com ${esc(charName)}">
@@ -222,4 +258,29 @@ export async function loadCampaignRoster() {
       </div>
     `;
     }).join('');
+  }
+
+// O Guardião tira um investigador desta campanha. O investigador e a ficha continuam com o jogador; só deixam de estar na campanha.
+export async function removeFromCampaign(charId) {
+    const campaignId = store.currentCampaignId;
+    if (!store.isGuardian || !campaignId) return;
+    const camp = store.allCampaigns.find(c => c.id === campaignId);
+    const charName = rosterNames[charId] || 'este investigador';
+    const ok = await confirmDialog({
+      title: `Tirar ${charName} da campanha?`,
+      text: `${charName} deixa de aparecer em “${camp ? camp.name : 'esta campanha'}”, mas continua existindo com a ficha e o jogador. Você pode trazê-lo de volta depois pelo Painel do Guardião.`,
+      confirmLabel: 'Sim, tirar da campanha',
+      cancelLabel: 'Não, voltar',
+      danger: true,
+    });
+    if (!ok) return;
+    // .select('id') confirma que a linha mudou (sem permissão, o Supabase devolve "sucesso" com 0 linhas)
+    const { data, error } = await sb.from('characters').update({ campaign_id: null }).eq('id', charId).eq('campaign_id', campaignId).select('id');
+    if (error) { showToast(friendlyError(error, 'tirar o investigador da campanha'), 'error'); return; }
+    if (!data || !data.length) {
+      showToast('Não foi possível tirar o investigador: ele já não está nesta campanha ou o banco não permitiu. Atualizei a lista.', 'error');
+    } else {
+      showToast(`${charName} saiu da campanha.`, 'success');
+    }
+    loadCampaignRoster();
   }
