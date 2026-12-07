@@ -1,7 +1,7 @@
 import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
 import { defaultAvatarSvg, esc, safeUrl, jsArg, friendlyError, emptyState } from '../lib/utils.js';
-import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
+import { fetchCharIdsWithSheet } from '../sheet/sheetIds.js';
 
 export async function loadPlayersGrid() {
     const grid = document.getElementById('players-grid');
@@ -89,3 +89,7 @@ export async function openPublicProfile(userId) {
     `;
     document.getElementById('player-modal').classList.add('open');
   }
+
+// Fecha a janela do perfil de um jogador (o botão ✕ do index.html e o Esc do ux.js chamam este nome).
+// Vive aqui, e não no guardian.js, porque a página Jogadores é de todos e o guardian.js só é baixado sob demanda.
+export function closeModal() { document.getElementById('player-modal').classList.remove('open'); }
