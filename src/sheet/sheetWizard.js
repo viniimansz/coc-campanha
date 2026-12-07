@@ -41,6 +41,7 @@ const SKILL_SOFT_CAP = R.SKILL_CAP_SUGGESTED;
 let swState = null;
 let swEditingSheetCharId = null;
 let swExistingSheetId = null;
+let swOtherPlayerChar = null; // quando o Guardião edita a ficha de outro jogador: o investigador dele (senão, null)
 let swSelectedChipId = null;
 let swPreviewOccId = null; // ocupação com a descrição aberta na etapa 2 (ainda não confirmada)
 const WEAPON_BY_ID = new Map(WEAPONS.map((w) => [w.id, w]));
@@ -142,28 +143,49 @@ function pools() {
 function creditRange() { const o = currentOcc(); return o ? o.credit : [0, 99]; }
 
 // ---------- Abrir / fechar ----------
-export async function openSheetWizard() {
-  if (!store.editingCharId) { showToast('Salve o investigador antes de criar a ficha digital.', 'info'); return; }
+// Sem argumento: o investigador que está aberto no formulário de Investigadores (o do próprio jogador).
+// Com o id de um investigador de OUTRO jogador: só o Guardião, e só se a ficha já existir (o banco só deixa
+// o dono criar a primeira; o Guardião altera as que existem).
+export async function openSheetWizard(charIdArg) {
+  const charId = (typeof charIdArg === 'string' && charIdArg) || store.editingCharId;
+  if (!charId) { showToast('Salve o investigador antes de criar a ficha digital.', 'info'); return; }
 
-  swEditingSheetCharId = store.editingCharId;
+  const mine = (store.myCharacters || []).find((c) => c.id === charId) || null;
+  const char = mine || (sheetStore.svCurrentChar && sheetStore.svCurrentChar.id === charId ? sheetStore.svCurrentChar : null);
+  if (!mine && !store.isGuardian) { showToast('Só quem joga com este investigador pode editar a ficha dele.', 'info'); return; }
+
+  swEditingSheetCharId = charId;
+  swOtherPlayerChar = mine ? null : (char || { id: charId });
   swExistingSheetId = null;
   swState = newState();
   weaponView = { mode: 'reach' };
   const trainedBox = $('sw-wf-trained');
   if (trainedBox) trainedBox.checked = false;
 
-  const char = (store.myCharacters || []).find((c) => c.id === store.editingCharId) || null;
   const charAge = parseInt(char && char.age, 10);
   if (Number.isFinite(charAge) && charAge >= R.AGE_MIN && charAge <= R.AGE_MAX) swState.age = charAge;
 
-  const { data: existing, error: existingError } = await sb.from('coc_sheets').select('*').eq('character_id', store.editingCharId).maybeSingle();
+  const { data: existing, error: existingError } = await sb.from('coc_sheets').select('*').eq('character_id', charId).maybeSingle();
   if (existingError) {
     showToast(friendlyError(existingError, 'abrir a ficha'), 'error');
+    return;
+  }
+  if (!mine && !existing) {
+    showToast(`${(char && char.name) || 'Este investigador'} ainda não tem ficha digital. Só quem joga com ele cria a primeira; depois o Guardião pode editá-la.`, 'info');
     return;
   }
   if (existing) {
     swExistingSheetId = existing.id;
     loadExistingSheet(existing);
+  }
+
+  // Aviso fixo no topo: de quem é a ficha que o Guardião está mexendo
+  const guardianNote = $('sw-guardian-note');
+  if (guardianNote) {
+    guardianNote.hidden = !swOtherPlayerChar;
+    guardianNote.textContent = swOtherPlayerChar
+      ? `Você está editando, como Guardião, a ficha de ${(char && char.name) || 'outro jogador'}. As alterações valem para o jogador: vida, magia e sanidade atuais não mudam, só os máximos.`
+      : '';
   }
 
   swDirty = false;
@@ -1479,7 +1501,13 @@ export async function finalizeSheet() {
 
   await runBusy($('sw-finish-btn'), 'Salvando…', async () => {
     const save = async (p) => {
-      if (swExistingSheetId) return sb.from('coc_sheets').update(p).eq('id', swExistingSheetId); // em edição: preserva PV/PM/Sanidade atuais
+      if (swExistingSheetId) {
+        // em edição: preserva PV/PM/Sanidade atuais. .select('id') confirma que o banco de fato alterou a ficha:
+        // sem permissão, o Supabase devolve "sucesso" com 0 linhas (e a pessoa acharia que salvou).
+        const r = await sb.from('coc_sheets').update(p).eq('id', swExistingSheetId).select('id');
+        if (!r.error && (!r.data || !r.data.length)) return { error: { code: '42501', message: 'permission denied: nenhuma linha alterada' } };
+        return r;
+      }
       return sb.from('coc_sheets').insert({ ...p, pv_atual: D.pv, pm_atual: D.pm, sanidade_atual: D.sanidade });
     };
     let { error } = await save(payload);
@@ -1494,10 +1522,11 @@ export async function finalizeSheet() {
     }
 
     // Idade e ocupação do investigador (só preenche o que está vazio ou mudou a idade)
-    const char = (store.myCharacters || []).find((c) => c.id === swEditingSheetCharId);
+    // (na ficha de outro jogador só mexe se os dados dele foram lidos: sem eles não dá para saber o que está vazio)
+    const char = (store.myCharacters || []).find((c) => c.id === swEditingSheetCharId) || (swOtherPlayerChar && 'name' in swOtherPlayerChar ? swOtherPlayerChar : null);
     const patch = {};
-    if (s.age && String(s.age) !== String(char?.age || '')) patch.age = String(s.age);
-    if (occ && !(char?.occupation || '').trim()) patch.occupation = occ.name;
+    if (char && s.age && String(s.age) !== String(char.age || '')) patch.age = String(s.age);
+    if (char && occ && !(char.occupation || '').trim()) patch.occupation = occ.name;
     if (Object.keys(patch).length) {
       const r = await sb.from('characters').update(patch).eq('id', swEditingSheetCharId);
       if (r.error) console.warn('[aviso] não foi possível atualizar idade/ocupação do investigador', r.error);

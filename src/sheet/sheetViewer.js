@@ -1,6 +1,6 @@
 import { sb } from '../lib/supabaseClient.js';
 import { showToast, esc, safeUrl, jsArg, friendlyError } from '../lib/utils.js';
-import { confirmDialog } from '../lib/ux.js';
+import { confirmDialog, runBusy, setFieldError, clearFieldError } from '../lib/ux.js';
 import { store } from '../lib/store.js';
 import { sheetStore } from './sheetStore.js';
 import { openSheetWizard } from './sheetWizard.js';
@@ -46,13 +46,18 @@ export async function openSheetViewer(charId) {
     sheetStore.svCurrentChar = char;
     sheetStore.svIsOwn = isOwn;
     sheetStore.svCanPlay = isOwn || !!store.isGuardian;
+    sheetStore.svCanEdit = isOwn || !!store.isGuardian;
 
-    // Só quem joga com o investigador edita a ficha e a lista de companheiros
+    // Quem joga com o investigador e o Guardião editam a ficha e a lista de companheiros
+    // (o banco confere de novo: o Guardião é reconhecido pelo e-mail nas regras de cada tabela)
     const editBtn = document.getElementById('sv-edit-btn');
     editBtn.setAttribute('onclick', `prepareEditFromViewer('${charId}')`);
-    editBtn.style.display = isOwn ? '' : 'none';
+    editBtn.style.display = sheetStore.svCanEdit ? '' : 'none';
+    // Nome, ocupação, idade etc. do investigador de outro jogador: só o Guardião muda (o dono usa a tela Investigadores)
+    const basicsBtn = document.getElementById('sv-basics-btn');
+    if (basicsBtn) basicsBtn.style.display = (!isOwn && store.isGuardian) ? '' : 'none';
     const addCompanionBtn = document.getElementById('sv-companion-add-btn');
-    if (addCompanionBtn) addCompanionBtn.style.display = isOwn ? '' : 'none';
+    if (addCompanionBtn) addCompanionBtn.style.display = sheetStore.svCanEdit ? '' : 'none';
     await renderOwnerNote(char, isOwn);
 
     renderViewerPage1(char, sheet);
@@ -73,16 +78,81 @@ async function renderOwnerNote(char, isOwn) {
       if (prof && prof.display_name) who = prof.nickname ? `${prof.display_name} (@${prof.nickname.replace(/^@/, '')})` : prof.display_name;
     }
     note.textContent = store.isGuardian
-      ? `Ficha de ${char.name || 'investigador'}, jogado por ${who}. Como Guardião, você pode marcar perícias e ajustar PV, Sanidade, PM e Sorte. Só quem joga com este investigador edita a ficha em si.`
+      ? `Ficha de ${char.name || 'investigador'}, jogado por ${who}. Como Guardião, você pode editar a ficha inteira (“Editar ficha”), os dados do investigador (“Editar dados”) e os companheiros, além de marcar perícias e ajustar PV, Sanidade, PM e Sorte.`
       : `Ficha de ${char.name || 'investigador'}, jogado por ${who}. Só quem joga com este investigador pode alterá-la.`;
     note.hidden = false;
   }
 
-export function prepareEditFromViewer(charId) {
+export async function prepareEditFromViewer(charId) {
+    if (!sheetStore.svCanEdit) return;
     sheetStore.swViewerReturnCharId = charId;
-    store.editingCharId = charId;
+    const own = !!store.myCharacters.find(c => c.id === charId);
+    if (own) store.editingCharId = charId; // como sempre foi para o dono; a ficha de outro jogador não mexe no formulário de investigadores
     document.getElementById('sheet-viewer-overlay').classList.remove('open');
-    openSheetWizard();
+    await openSheetWizard(own ? undefined : charId);
+    // O assistente não abriu (erro ao ler a ficha, por exemplo): volta para a ficha em vez de deixar a tela vazia
+    if (!document.getElementById('sheet-wizard-overlay').classList.contains('open')) openSheetViewer(charId);
+  }
+
+// ---------- Dados do investigador de outro jogador (só o Guardião) ----------
+let charBasicsId = null;
+let charBasicsSaving = false;
+const BASICS_FIELDS = [['name', 'char-basics-name'], ['occupation', 'char-basics-occupation'], ['age', 'char-basics-age'],
+  ['gender', 'char-basics-gender'], ['birthplace', 'char-basics-birthplace'], ['residence', 'char-basics-residence']];
+
+export function openCharBasicsModal() {
+    const char = sheetStore.svCurrentChar;
+    if (!store.isGuardian || !char || sheetStore.svIsOwn) return;
+    charBasicsId = char.id;
+    const nameEl = document.getElementById('char-basics-name');
+    clearFieldError(nameEl);
+    BASICS_FIELDS.forEach(([field, id]) => { document.getElementById(id).value = char[field] || ''; });
+    document.getElementById('char-basics-modal').classList.add('open');
+  }
+
+export function closeCharBasicsModal() {
+    document.getElementById('char-basics-modal').classList.remove('open');
+    charBasicsId = null;
+  }
+
+// Atualiza as listas que podem estar por baixo da ficha (elas leem o nome e a ocupação do banco)
+function refreshListsBehindViewer() {
+    const isActive = (id) => { const el = document.getElementById(id); return !!el && el.classList.contains('active'); };
+    const detail = document.getElementById('campaign-detail-view');
+    if (store.currentCampaignId && detail && !detail.classList.contains('hidden') && window.loadCampaignRoster) window.loadCampaignRoster();
+    if (isActive('page-guardian') && window.loadGuardianPanel) window.loadGuardianPanel();
+  }
+
+export async function saveCharBasics() {
+    if (!store.isGuardian || !charBasicsId || charBasicsSaving) return;
+    const nameEl = document.getElementById('char-basics-name');
+    const name = nameEl.value.trim();
+    clearFieldError(nameEl);
+    if (!name) { setFieldError(nameEl, 'Dê um nome ao investigador.', 'char-basics-error'); nameEl.focus(); return; }
+    const patch = { name };
+    BASICS_FIELDS.forEach(([field, id]) => { if (field !== 'name') patch[field] = document.getElementById(id).value.trim(); });
+
+    charBasicsSaving = true;
+    const savedId = charBasicsId;
+    try {
+      await runBusy(document.getElementById('char-basics-save-btn'), 'Salvando…', async () => {
+        // .select('id') confirma que o banco de fato mexeu na linha (sem permissão, o Supabase devolve "sucesso" com 0 linhas)
+        const { data: saved, error } = await sb.from('characters').update(patch).eq('id', savedId).select('id');
+        if (error) { showToast(friendlyError(error, 'salvar os dados do investigador'), 'error'); return; }
+        if (!saved || !saved.length) { showToast('Não foi possível salvar: o banco não aceitou a alteração.', 'error'); return; }
+
+        showToast('Dados do investigador salvos.', 'success');
+        closeCharBasicsModal();
+        if (sheetStore.svCurrentCharId === savedId && sheetStore.svCurrentChar && sheetStore.svCurrentSheet) {
+          sheetStore.svCurrentChar = { ...sheetStore.svCurrentChar, ...patch };
+          renderViewerPage1(sheetStore.svCurrentChar, sheetStore.svCurrentSheet);
+          await renderOwnerNote(sheetStore.svCurrentChar, false);
+        }
+        refreshListsBehindViewer();
+      });
+    } finally {
+      charBasicsSaving = false;
+    }
   }
 
 export function closeSheetViewer() {
@@ -291,7 +361,7 @@ export async function renderCompanions(charId) {
     }
 
     if (!links || links.length === 0) {
-      grid.innerHTML = sheetStore.svIsOwn
+      grid.innerHTML = sheetStore.svCanEdit
         ? '<p class="sv-empty">Nenhum companheiro adicionado ainda. Use “Adicionar companheiro” para ligar outro investigador a este.</p>'
         : '<p class="sv-empty">Nenhum companheiro adicionado.</p>';
       return;
@@ -301,7 +371,7 @@ export async function renderCompanions(charId) {
       const name = link.linked ? link.linked.name : '(desconhecido)';
       return `
       <div class="sv-companion-card">
-        ${sheetStore.svIsOwn ? `<button class="sv-companion-remove" onclick="removeCompanion(${jsArg(link.id)}, ${jsArg(name || '')})" aria-label="Remover ${esc(name || 'companheiro')} dos companheiros" title="Remover companheiro">✕</button>` : ''}
+        ${sheetStore.svCanEdit ? `<button class="sv-companion-remove" onclick="removeCompanion(${jsArg(link.id)}, ${jsArg(name || '')})" aria-label="Remover ${esc(name || 'companheiro')} dos companheiros" title="Remover companheiro">✕</button>` : ''}
         ${link.linked && link.linked.avatar_url ? `<img src="${esc(safeUrl(link.linked.avatar_url))}" alt="" />` : `<div class="sv-companion-placeholder" aria-hidden="true">👤</div>`}
         <div class="nm">${esc(name || '(sem nome)')}</div>
       </div>
@@ -343,8 +413,10 @@ export async function removeCompanion(linkId, name) {
       danger: true,
     });
     if (!ok) return;
-    const { error } = await sb.from('investigator_links').delete().eq('id', linkId);
+    // .select('id') confirma que o banco de fato apagou (sem permissão, o Supabase devolve "sucesso" com 0 linhas)
+    const { data: removed, error } = await sb.from('investigator_links').delete().eq('id', linkId).select('id');
     if (error) { showToast(friendlyError(error, 'remover o companheiro'), 'error'); return; }
+    if (!removed || !removed.length) { showToast('Não foi possível remover o companheiro: o banco não aceitou a alteração.', 'error'); await renderCompanions(sheetStore.svCurrentCharId); return; }
     showToast('Companheiro removido.', 'success');
     await renderCompanions(sheetStore.svCurrentCharId);
   }

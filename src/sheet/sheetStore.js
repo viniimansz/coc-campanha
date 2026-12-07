@@ -6,5 +6,6 @@ export const sheetStore = {
   svCurrentSheet: null,
   svIsOwn: true,         // a ficha é de um investigador de quem está logado?
   svCanPlay: true,       // pode marcar perícias e mudar PV, Sanidade, PM e Sorte (dono da ficha ou Guardião)
+  svCanEdit: true,       // pode editar a ficha em si (assistente) e a lista de companheiros (dono da ficha ou Guardião)
   swViewerReturnCharId: null,
 };

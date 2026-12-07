@@ -2644,7 +2644,14 @@ select:focus-visible, summary:focus-visible, [tabindex]:focus-visible, [onclick]
 .modal-actions { flex-wrap: wrap; }
 #help-modal, #ux-confirm { z-index: 500; }
 /* Janelas que abrem por cima da ficha aberta (250) e do assistente de ficha (260), mas abaixo dos avisos (toast) */
-#download-modal, #add-companion-modal { z-index: 280; }
+#download-modal, #add-companion-modal, #char-basics-modal { z-index: 280; }
+/* Dados do investigador de outro jogador (Guardião): texto de apoio e campos alinhados à esquerda também no celular */
+.modal-hint { margin: 0 0 1rem; font-size: 0.9375rem; line-height: 1.5; color: var(--text-secondary); }
+#char-basics-modal .char-fields { margin-bottom: 1.25rem; }
+#char-basics-modal .char-field input { text-align: left; }
+/* Aviso no topo do assistente quando o Guardião edita a ficha de outro jogador */
+.sw-guardian-note { margin: 0.75rem 0 0; padding: 0.6rem 0.9rem; font-size: 0.9375rem; line-height: 1.5; color: var(--text-primary); background: rgba(16,34,41,0.7); border: 1px solid var(--teal); border-radius: 8px; }
+.sw-guardian-note[hidden] { display: none; }
 #help-modal .modal { max-width: 720px; }
 #ux-confirm .modal { max-width: 460px; }
 
