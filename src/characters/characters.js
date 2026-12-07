@@ -19,8 +19,11 @@ registerDirtyCheck(() => charDirty && document.getElementById('char-editor').cla
     if (e.target.matches('input, select, textarea')) charDirty = true;
   }));
 
-export async function loadMyCharacters() {
-    const { data, error } = await sb.from('characters').select('*').eq('user_id', store.currentUser.id).order('created_at', { ascending: true });
+// "after" (opcional): uma promessa que precisa terminar antes de desenhar a lista, no caso as campanhas, cujo nome aparece
+// nos cartões. A consulta sai agora, em paralelo; só o desenho espera.
+export async function loadMyCharacters(after) {
+    const query = sb.from('characters').select('*').eq('user_id', store.currentUser.id).order('created_at', { ascending: true });
+    const [{ data, error }] = await Promise.all([query, after && after.catch ? after.catch(() => {}) : after]);
     if (error) {
       // Tira o "Carregando…" do contador: senão ele ficaria na tela ao lado da mensagem de erro
       document.getElementById('char-count-note').textContent = '';
