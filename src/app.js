@@ -6,6 +6,7 @@ import { loadCampaigns } from './campaigns/campaigns.js';
 import { loadMyCharacters } from './characters/characters.js';
 import { loadProfile } from './profile/profile.js';
 import { showRecoveryForm, routeLoginScreen } from './auth/auth.js';
+import { prefetchLazy } from './lib/lazy.js';
 
 // O link do email de recuperação volta com "type=recovery" na URL. Nesse caso
 // a pessoa já chega logada, mas precisa definir a senha antes de entrar.
@@ -100,8 +101,10 @@ export async function checkProfileSetup() {
 // Quem chama sem nada (o fim do cadastro do perfil) pede tudo de novo, porque o perfil acabou de mudar.
 export function finishEnteringApp(ctx) {
     showGuardianTools();
-    if (!(ctx && ctx.lists)) startLoadingLists();
+    const lists = (ctx && ctx.lists) || startLoadingLists();
     loadProfile(ctx && ctx.profileLoaded ? { cached: true } : undefined);
+    // Com as listas na tela, baixa em segundo plano a ficha digital (e o Painel, para o Guardião): o primeiro clique já a encontra pronta
+    Promise.allSettled([lists.campaigns, lists.characters]).then(() => prefetchLazy('sheet', ...(store.isGuardian ? ['guardian'] : [])));
   }
 
 export function handleSetupAvatarChange(event) {
