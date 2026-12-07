@@ -575,6 +575,7 @@
         </div>
         <div class="swh-count" id="sw-count" aria-hidden="true">1<span>/5</span></div>
       </div>
+      <p class="sw-guardian-note" id="sw-guardian-note" role="note" hidden></p>
       <div class="swh-progress" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" id="sw-progress"><div class="swh-progress-bar" id="sw-progress-bar" style="width:20%"></div></div>
       <div class="sheet-wizard-steps sw-steps-v2">
         <span class="sw-step active" id="sw-tab-1" onclick="goToStep(1)"><i>1</i>Atributos</span>
@@ -748,6 +749,7 @@
       </div>
       <div class="sv-topbar-actions">
         <button class="btn-small" id="sv-download-btn" onclick="openDownloadModal()" aria-haspopup="dialog">Baixar ficha</button>
+        <button class="btn-small" id="sv-basics-btn" onclick="openCharBasicsModal()" aria-haspopup="dialog" style="display:none">Editar dados</button>
         <button class="btn-small primary-small" id="sv-edit-btn" onclick="openSheetWizard()">Editar ficha</button>
       </div>
     </div>
@@ -842,6 +844,38 @@
       <button class="btn-small" onclick="closeAddCompanionModal()">Cancelar</button>
       <button class="btn-small primary-small" onclick="confirmAddCompanion()">Adicionar</button>
     </div>
+  </div>
+</div>
+
+<!-- MODAL: DADOS DO INVESTIGADOR DE OUTRO JOGADOR (só o Guardião) -->
+<div class="modal-overlay" id="char-basics-modal">
+  <div class="modal" style="max-width:520px" role="dialog" aria-modal="true" aria-labelledby="char-basics-title">
+    <button class="modal-close" onclick="closeCharBasicsModal()" aria-label="Fechar">✕</button>
+    <h2 class="modal-title" id="char-basics-title">Dados do investigador</h2>
+    <p class="modal-hint">Como Guardião, você corrige aqui os dados do investigador de outro jogador. A mudança aparece para ele e para todos. A foto e a ficha em PDF continuam sendo do jogador. A ocupação da ficha em si (perícias e pontos) muda em “Editar ficha”, na etapa Ocupação.</p>
+
+    <form onsubmit="saveCharBasics(); return false;" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="char-basics-name">Nome</label>
+        <input class="form-input" type="text" id="char-basics-name" maxlength="80" autocomplete="off" aria-describedby="char-basics-error" oninput="clearFieldError(this)" />
+        <p class="field-error" id="char-basics-error"></p>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="char-basics-occupation">Ocupação (como aparece nas listas)</label>
+        <input class="form-input" type="text" id="char-basics-occupation" maxlength="80" autocomplete="off" />
+      </div>
+      <div class="char-fields">
+        <div class="char-field"><label for="char-basics-age">Idade</label><input type="text" id="char-basics-age" maxlength="20" inputmode="numeric" autocomplete="off" /></div>
+        <div class="char-field"><label for="char-basics-gender">Gênero</label><input type="text" id="char-basics-gender" maxlength="40" autocomplete="off" /></div>
+        <div class="char-field"><label for="char-basics-birthplace">Naturalidade</label><input type="text" id="char-basics-birthplace" maxlength="80" autocomplete="off" /></div>
+        <div class="char-field"><label for="char-basics-residence">Residência</label><input type="text" id="char-basics-residence" maxlength="80" autocomplete="off" /></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-small" onclick="closeCharBasicsModal()">Cancelar</button>
+        <button type="submit" class="btn-small primary-small" id="char-basics-save-btn">Salvar dados</button>
+      </div>
+    </form>
   </div>
 </div>
 
