@@ -2,7 +2,7 @@ import { sb } from '../lib/supabaseClient.js';
 import { store } from '../lib/store.js';
 import { loadCampaigns } from '../campaigns/campaigns.js';
 import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState } from '../lib/utils.js';
-import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
+import { fetchCharIdsWithSheet } from '../sheet/sheetIds.js';
 import { confirmDialog, runBusy } from '../lib/ux.js';
 import { diceIcon } from '../lib/icons.js';
 
@@ -137,8 +137,6 @@ export function openPlayerModal(char) {
     `;
     document.getElementById('player-modal').classList.add('open');
   }
-
-export function closeModal() { document.getElementById('player-modal').classList.remove('open'); }
 
 // ---------- Histórico de rolagens (tabela public.rolagens, migração 0006; o banco só entrega tudo ao Guardião) ----------
 

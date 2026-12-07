@@ -3,7 +3,7 @@ import './style.css';
 // A UI ainda usa onclick="funcao(...)" direto no HTML (não migramos para
 // addEventListener por enquanto — ver README). Como módulos ES não jogam
 // nada no escopo global sozinhos, cada módulo é importado como namespace
-// e suas exports são coladas em `window`. A ORDEM importa em um ponto só:
+// e suas exports são coladas em `window` (exceto a ficha digital e o Guardião, ver abaixo). A ORDEM importa em um ponto só:
 // nav.js precisa estar em window ANTES de tutorial.js, porque o tutorial
 // envolve (wrap) window.showPage.
 
@@ -14,24 +14,23 @@ import * as Auth from './auth/auth.js';
 import * as Nav from './nav/nav.js';
 import * as Campaigns from './campaigns/campaigns.js';
 import * as Characters from './characters/characters.js';
-import * as SheetWizard from './sheet/sheetWizard.js';
-import * as SheetViewer from './sheet/sheetViewer.js';
-import * as SheetExport from './sheet/export/sheetExport.js';
-import * as SkillInfo from './sheet/skillInfo.js';
 import * as Players from './players/players.js';
 import * as Profile from './profile/profile.js';
 import * as Notes from './notes/notes.js';
-import * as Guardian from './guardian/guardian.js';
 import * as DiceTray from './dice/diceTray.js';
+import { installLazy } from './lib/lazy.js';
 
 const modules = [
-  Utils, UX, App, Auth, Nav, Campaigns, Characters,
-  SheetWizard, SheetViewer, SheetExport, SkillInfo, Players, Profile, Notes, Guardian, DiceTray,
+  Utils, UX, App, Auth, Nav, Campaigns, Characters, Players, Profile, Notes, DiceTray,
 ];
 
 for (const mod of modules) {
   Object.assign(window, mod);
 }
+
+// A ficha digital (src/sheet) e o Painel do Guardião (src/guardian) NÃO entram aqui: são baixados sob demanda.
+// installLazy() põe em window um "atalho" para cada função de entrada deles; o resto chega junto com o pedaço (lib/lazy.js).
+installLazy();
 
 // Efeito colateral: registra window.startTutorial / window.tutMarkDone
 // e envolve window.showPage. Precisa vir depois do Object.assign acima.

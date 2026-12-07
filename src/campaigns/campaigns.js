@@ -3,7 +3,7 @@ import { store } from '../lib/store.js';
 import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile, safeFileExt } from '../lib/utils.js';
 import { runBusy, setFieldError, clearFieldError, confirmDialog } from '../lib/ux.js';
 import { loadNotes } from '../notes/notes.js';
-import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
+import { fetchCharIdsWithSheet } from '../sheet/sheetIds.js';
 
 let editCampaignId = null;
 

@@ -1,4 +1,3 @@
-import { loadGuardianPanel } from '../guardian/guardian.js';
 import { closeCharEditor, loadMyCharacters } from '../characters/characters.js';
 import { loadProfile } from '../profile/profile.js';
 import { renderCampaignsList } from '../campaigns/campaigns.js';
@@ -35,7 +34,7 @@ export function showPage(name, btn, fromMobile) {
     if (fromMobile) toggleMobileMenuClosed();
     document.title = (PAGE_TITLES[name] || 'Início') + ' · O Arquivo de Londres';
     window.scrollTo({ top: 0 });
-    if (name === 'guardian') loadGuardianPanel();
+    if (name === 'guardian') window.loadGuardianPanel();   // o Painel é baixado sob demanda (lib/lazy.js): em window, não importado
     if (name === 'character') { closeCharEditor(); loadMyCharacters(); }
     if (name === 'profile') loadProfile();
     if (name === 'notes') {

@@ -13,14 +13,6 @@ import { registrarRolagem } from '../dice/rollLog.js';
 import { createDiceStage, specsForRoll } from '../dice/dice3d.js';
 import { diceIcon } from '../lib/icons.js';
 
-// Quais investigadores já têm ficha digital (para mostrar "Abrir ficha" só onde ela existe)
-export async function fetchCharIdsWithSheet(charIds) {
-    const ids = [...new Set((charIds || []).filter(Boolean))];
-    if (!ids.length) return new Set();
-    const { data } = await sb.from('coc_sheets').select('character_id').in('character_id', ids);
-    return new Set((data || []).map(r => r.character_id));
-  }
-
 // Abre a ficha de qualquer investigador. Os investigadores de quem está logado abrem como sempre;
 // o Guardião também abre os dos jogadores (as regras do banco já deixam todo mundo logado ler as fichas).
 export async function openSheetViewer(charId) {
