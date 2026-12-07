@@ -123,6 +123,7 @@ const OVERLAYS = {
   'download-modal':      () => window.closeDownloadModal && window.closeDownloadModal(),
   'add-companion-modal': () => window.closeAddCompanionModal && window.closeAddCompanionModal(),
   'edit-campaign-modal': () => window.closeEditCampaignModal && window.closeEditCampaignModal(),
+  'char-basics-modal':   () => window.closeCharBasicsModal && window.closeCharBasicsModal(),
   'player-modal':        () => window.closeModal && window.closeModal(),
 };
 
