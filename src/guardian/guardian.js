@@ -4,6 +4,7 @@ import { loadCampaigns } from '../campaigns/campaigns.js';
 import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState } from '../lib/utils.js';
 import { fetchCharIdsWithSheet } from '../sheet/sheetViewer.js';
 import { confirmDialog, runBusy } from '../lib/ux.js';
+import { diceIcon } from '../lib/icons.js';
 
 let guardianProfilesById = {};
 let guardianSheetCharIds = new Set(); // investigadores que já têm ficha digital
@@ -210,7 +211,7 @@ function rollRowHtml(r) {
     const level = ['crit', 'good', 'fail'].includes(r.nivel) ? r.nivel : '';
     return `
       <div class="roll-row ${level}">
-        <div class="roll-num" ${hasNum ? `aria-label="Resultado: ${esc(r.resultado)}"` : 'aria-hidden="true"'}>${hasNum ? esc(r.resultado) : '🎲'}</div>
+        <div class="roll-num" ${hasNum ? `aria-label="Resultado: ${esc(r.resultado)}"` : 'aria-hidden="true"'}>${hasNum ? esc(r.resultado) : diceIcon()}</div>
         <div class="roll-main">
           <div class="roll-title">${esc(r.titulo)}${r.meta !== null && r.meta !== undefined ? ` <span class="roll-meta">(meta ${esc(r.meta)}%)</span>` : ''}</div>
           ${r.detalhe ? `<div class="roll-detail">${esc(r.detalhe)}</div>` : ''}
