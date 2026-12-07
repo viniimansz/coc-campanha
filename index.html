@@ -928,11 +928,14 @@
     <p class="dice-hint">De 1 a 20 dados. O bônus (de −99 a +99) é somado ao total. Toque no dado para rolar. As rolagens ficam registradas para o Guardião.</p>
     <div class="dice-faces" id="dice-faces" role="group" aria-label="Escolha o dado para rolar"></div>
     <div class="dice-result" id="dice-result">
-      <p class="dice-result-empty" id="dice-result-empty">Escolha um dado para rolar.</p>
-      <div class="dice-result-body" id="dice-result-body" aria-hidden="true" hidden>
-        <div class="dice-result-formula" id="dice-result-formula"></div>
-        <div class="dice-result-total" id="dice-result-total"></div>
-        <div class="dice-result-detail" id="dice-result-detail"></div>
+      <canvas class="dice-stage" id="dice-stage" aria-hidden="true"></canvas>
+      <div class="dice-result-text">
+        <p class="dice-result-empty" id="dice-result-empty">Escolha um dado para rolar.</p>
+        <div class="dice-result-body" id="dice-result-body" aria-hidden="true" hidden>
+          <div class="dice-result-formula" id="dice-result-formula"></div>
+          <div class="dice-result-total" id="dice-result-total"></div>
+          <div class="dice-result-detail" id="dice-result-detail"></div>
+        </div>
       </div>
     </div>
     <p class="visually-hidden" id="dice-live" role="status" aria-live="polite"></p>
@@ -955,7 +958,8 @@
 
 <!-- AVISOS -->
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<div class="roll-toast" id="roll-toast" role="status" aria-live="polite"></div>
+<div class="roll-toast" id="roll-toast" aria-hidden="true"></div>
+<p class="visually-hidden" id="roll-live" role="status" aria-live="polite" aria-atomic="true"></p>
 
 <script type="module" src="/src/main.js"></script>
 </body>

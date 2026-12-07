@@ -2,16 +2,17 @@
 // quantidade de dados e bônus somado ao total. É um extra para a mesa e não mexe nas fichas; cada rolagem
 // só é avisada ao histórico do Guardião (rollLog.js), em segundo plano.
 // A marcação fica no index.html (#dice-root); aqui ficam só o comportamento e o sorteio (lib/dice.js).
-import { DICE_SIDES, randomInt, rollDice } from '../lib/dice.js';
+import { DICE_SIDES, rollDice } from '../lib/dice.js';
+import { createDiceStage, specsForRoll, MAX_DICE_SHOWN } from './dice3d.js';
 import { registrarRolagem } from './rollLog.js';
 
 const LIMITS = { count: [1, 20], bonus: [-99, 99] };
 const HISTORY_MAX = 8;
-const TUMBLE_TICKS = 8; // quantas "trocas de número" a animação faz antes de mostrar o resultado
-const TUMBLE_MS = 55;
 
 const state = { count: 1, bonus: 0, history: [] };
-let root, tray, fab, animTimer = null;
+let root, tray, fab;
+let stage = null;        // palco dos dados em 3D (dice3d.js)
+let pendingFinish = null; // mostra o total da rolagem em andamento; null quando não há dados rolando
 
 const $ = (id) => document.getElementById(id);
 const sign = (n) => (n < 0 ? '−' : '+'); // sinal de menos de verdade, não hífen
@@ -89,43 +90,71 @@ function announce(r) {
   $('dice-live').textContent = parts.join(' ');
 }
 
+// Quais dados o palco 3D desenha para uma rolagem (no máximo MAX_DICE_SHOWN; o d100 usa dois dados por rolagem)
+function specsFor(r) {
+  const specs = [];
+  let shown = 0;
+  for (const v of r.dice) {
+    const s = specsForRoll(r.sides, v);
+    if (specs.length + s.length > MAX_DICE_SHOWN) break;
+    specs.push(...s);
+    shown += 1;
+  }
+  return { specs, extra: r.dice.length - shown };
+}
+
 function showResult(r) {
   $('dice-result-empty').hidden = true;
   $('dice-result-body').hidden = false;
   $('dice-result-formula').textContent = formulaText(r.count, r.sides, r.bonus);
   const total = $('dice-result-total');
   const detail = $('dice-result-detail');
-  clearInterval(animTimer);
+  const { specs, extra } = specsFor(r);
 
+  // O resultado de verdade já foi sorteado antes (r, por crypto); o palco só mostra os dados caindo nele.
+  // O total e as fichas já são preenchidos agora, mas escondidos até os dados pousarem: assim o espaço fica reservado e nada pula.
+  total.textContent = r.total;
+  renderDetail(r);
   const finish = () => {
-    total.classList.remove('rolling');
-    total.textContent = r.total;
-    renderDetail(r);
+    if (pendingFinish === finish) pendingFinish = null;
+    total.style.visibility = 'visible';
     detail.style.visibility = 'visible';
     renderHistory();
     announce(r);
   };
 
-  if (prefersReducedMotion()) { finish(); return; }
+  if (prefersReducedMotion()) {
+    pendingFinish = null;
+    total.classList.remove('pop');
+    stage.show(specs, { extra });
+    finish();
+    return;
+  }
 
-  // Os números "rolam" por uma fração de segundo; o resultado de verdade já foi sorteado antes (r)
+  // Enquanto os dados rolam o total fica escondido (o espaço continua reservado, então nada pula)
+  total.style.visibility = 'hidden';
   detail.style.visibility = 'hidden';
-  total.classList.add('rolling');
-  const lo = r.count + r.bonus, hi = r.count * r.sides + r.bonus;
-  let ticks = 0;
-  animTimer = setInterval(() => {
-    ticks += 1;
-    if (ticks >= TUMBLE_TICKS) { clearInterval(animTimer); finish(); return; }
-    total.textContent = randomInt(lo, hi);
-  }, TUMBLE_MS);
+  total.classList.remove('pop');
+  pendingFinish = finish;
+  stage.roll(specs, { extra }).then((done) => {
+    // false = outra rolagem começou no meio; ela cuida do seu próprio resultado
+    if (!done || pendingFinish !== finish) return;
+    finish();
+    void total.offsetWidth; // reinicia a animação do total
+    total.classList.add('pop');
+  });
 }
 
 function rollNow(sides) {
   syncFields();
+  // Uma jogada anterior ainda caindo já foi para o histórico e para o Guardião: mostra o resultado dela agora, antes de começar a nova
+  if (pendingFinish) pendingFinish();
   const r = rollDice(state.count, sides, state.bonus);
   state.history.unshift(r);
   state.history.length = Math.min(state.history.length, HISTORY_MAX);
   showResult(r);
+  // Em celular baixo o resultado pode ficar abaixo da dobra do painel: rola o painel só o bastante para ele aparecer
+  $('dice-result').scrollIntoView({ block: 'nearest' });
   registrarRolagem({
     origem: 'dados',
     titulo: formulaText(r.count, r.sides, r.bonus),
@@ -148,13 +177,14 @@ function openTray() {
   fab.setAttribute('aria-expanded', 'true');
   fab.setAttribute('aria-label', 'Fechar o rolador de dados');
   tray.focus({ preventScroll: true });
+  stage.refresh(); // o canvas só tem tamanho com o painel aberto
 }
 
 export function closeDiceTray() {
   if (!tray || tray.hidden) return;
   const hadFocus = tray.contains(document.activeElement);
   tray.hidden = true;
-  clearInterval(animTimer);
+  if (pendingFinish) stage.finishNow(); // fechou no meio da jogada: os dados param na face sorteada e o resultado vai para o histórico
   fab.setAttribute('aria-expanded', 'false');
   fab.setAttribute('aria-label', 'Abrir o rolador de dados');
   if (hadFocus) fab.focus({ preventScroll: true });
@@ -176,6 +206,7 @@ export function initDiceTray() {
   fab = $('dice-fab');
   if (!root || !tray || !fab || tray.dataset.ready) return;
   tray.dataset.ready = '1';
+  stage = createDiceStage($('dice-stage'));
 
   const faces = $('dice-faces');
   DICE_SIDES.forEach((sides) => {

@@ -1948,8 +1948,13 @@
   .sv-frac-box { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--border); background: rgba(44,116,101,0.1); font-family: var(--font-mono); font-weight: 700; font-size: 0.875rem; color: var(--text-muted); line-height: 1; flex-shrink: 0; }
   .sv-frac-box small { font-size: 0.875rem; color: var(--text-muted); }
 
-  .sv-roll-btn { background: none; border: 1px solid var(--border); width: 24px; height: 24px; cursor: pointer; font-size: 0.875rem; flex-shrink: 0; transition: all 0.15s; }
-  .sv-roll-btn:hover { border-color: var(--teal); background: rgba(44,116,101,0.1); transform: scale(1.1); }
+  .sv-roll-btn { background: none; border: 1px solid var(--border); width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); cursor: pointer; flex-shrink: 0; transition: all 0.15s; }
+  .sv-roll-btn .dice-icon { width: 16px; height: 16px; }
+  .sv-roll-btn:hover { border-color: var(--teal); background: rgba(44,116,101,0.1); color: var(--teal-light); transform: scale(1.1); }
+
+  /* Ícone de dado (lib/icons.js): d20 de contorno, tamanho e cor vêm do texto em volta */
+  .dice-icon { width: 1.15em; height: 1.15em; vertical-align: -0.22em; flex-shrink: 0; }
+  .btn-small .dice-icon { margin-right: 0.4em; }
 
   /* Roll toast */
   .roll-toast {
@@ -1967,6 +1972,10 @@
   .roll-toast-target { font-family: var(--font-body); color: var(--text-secondary); font-size: 0.88rem; }
   .roll-toast-number { font-family: var(--font-mono); font-weight: 700; font-size: 2.2rem; color: var(--text-primary); margin: 0.2rem 0; }
   .roll-toast-result { font-family: var(--font-cap); font-size: 0.875rem; letter-spacing: 0.01em; text-transform: none; }
+  /* Dados em 3D do teste de perícia (dice/dice3d.js); enquanto rolam, número e resultado ficam escondidos mas guardam o espaço */
+  .roll-toast-stage { display: block; width: min(210px, 56vw); height: 82px; margin: 0.2rem auto 0; }
+  .roll-toast.rolling .roll-toast-number, .roll-toast.rolling .roll-toast-result { visibility: hidden; }
+  .roll-toast-number.pop { animation: dice-pop 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
   .roll-toast.good .roll-toast-result, .roll-toast.good .roll-toast-number { color: #5a9e6a; }
   .roll-toast.crit .roll-toast-result, .roll-toast.crit .roll-toast-number { color: var(--text-bronze); }
   .roll-toast.fail .roll-toast-result, .roll-toast.fail .roll-toast-number { color: #c47060; }
@@ -2756,7 +2765,8 @@ details.help-faq p { padding: 0 1rem 1rem; color: var(--text-secondary); }
   border-radius: 6px;
 }
 .sv-frac-box small { font-size: 0.875rem; color: var(--text-muted); }
-.sv-roll-btn { width: 40px; height: 40px; font-size: 1.125rem; border-radius: 8px; }
+.sv-roll-btn { width: 40px; height: 40px; border-radius: 8px; }
+.sv-roll-btn .dice-icon { width: 22px; height: 22px; }
 .sv-weapon-line { font-size: 1rem; }
 .sv-weapon-line.header { font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); }
 .sv-ante-box .txt, .sv-ante-text { font-size: 1.0625rem; color: var(--text-primary); overflow-wrap: anywhere; }
@@ -2850,6 +2860,7 @@ details.help-faq p { padding: 0 1rem 1rem; color: var(--text-secondary); }
   .btn-small, .btn-back, .btn-delete, .tab-btn { min-height: 44px; }
   .nav-btn, .nav-profile-btn { min-height: 48px; }
   .sw-skill-btn, .sv-roll-btn, .sv-vital-controls button { width: 44px; height: 44px; }
+  .sv-roll-btn .dice-icon { width: 24px; height: 24px; }
   .sv-vital-box-cell { width: 24px; height: 24px; }
   .sv-skill-cell .chk { width: 26px; height: 26px; }
 }
@@ -3291,10 +3302,12 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 .dice-face-wide { grid-column: span 2; }
 
 .dice-result {
-  margin-top: 0.85rem; padding: 0.75rem; min-height: 112px;
-  display: grid; place-items: center; text-align: center;
+  margin-top: 0.85rem; padding: 0.5rem 0.75rem 0.75rem; text-align: center;
   background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
 }
+/* Palco dos dados em 3D: desenhado em código por dice/dice3d.js (canvas), sem imagens de terceiros */
+.dice-stage { display: block; width: 100%; height: clamp(104px, 19vh, 136px); }
+.dice-result-text { min-height: 7.25rem; display: grid; place-items: center; }
 .dice-result-empty { margin: 0; color: var(--text-muted); font-size: 0.9375rem; }
 .dice-result-body { width: 100%; }
 .dice-result-body[hidden] { display: none; }
@@ -3303,10 +3316,11 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
   font-size: 2.75rem; font-weight: 700; line-height: 1.15; color: var(--text-bronze);
   font-variant-numeric: tabular-nums; letter-spacing: 0;
 }
-.dice-result-total.rolling { color: var(--text-muted); animation: dice-tumble 0.22s ease-in-out infinite alternate; }
-@keyframes dice-tumble {
-  from { transform: rotate(-6deg) scale(0.95); }
-  to   { transform: rotate(6deg) scale(1.05); }
+.dice-result-total.pop { animation: dice-pop 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+@keyframes dice-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  60%  { transform: scale(1.12); opacity: 1; }
+  to   { transform: scale(1); opacity: 1; }
 }
 .dice-result-detail { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; margin-top: 0.4rem; }
 .dice-chip {
@@ -3355,7 +3369,7 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 @media (prefers-reduced-motion: reduce) {
   .dice-fab, .dice-face { transition: none; }
   .dice-fab:hover { transform: none; }
-  .dice-result-total.rolling { animation: none; }
+  .dice-result-total.pop, .roll-toast-number.pop { animation: none; }
 }
 
 @media (forced-colors: active) {
@@ -3413,6 +3427,7 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
 .roll-row.good .roll-num, .roll-row.good .roll-outcome { color: var(--success-text); }
 .roll-row.crit .roll-num, .roll-row.crit .roll-outcome { color: var(--text-bronze); }
 .roll-row.fail .roll-num, .roll-row.fail .roll-outcome { color: var(--danger-text); }
+.roll-num .dice-icon { width: 1.5rem; height: 1.5rem; color: var(--text-muted); }
 .roll-title { font-weight: 700; font-size: 1rem; color: var(--text-primary); overflow-wrap: anywhere; }
 .roll-meta { font-weight: 400; color: var(--text-secondary); }
 .roll-detail { margin-top: 0.1rem; font-family: var(--font-mono); font-size: 0.9375rem; color: var(--text-secondary); overflow-wrap: anywhere; }

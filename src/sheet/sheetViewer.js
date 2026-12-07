@@ -10,6 +10,8 @@ import { skillInfoButton, skillInfoPanel, skillInfoRowClass } from './skillInfo.
 import { weaponArtId, weaponArtSvg, unarmedArtSvg } from './data/weaponArt.js';
 import { formatBirthDate } from './birth.js';
 import { registrarRolagem } from '../dice/rollLog.js';
+import { createDiceStage, specsForRoll } from '../dice/dice3d.js';
+import { diceIcon } from '../lib/icons.js';
 
 // Quais investigadores já têm ficha digital (para mostrar "Abrir ficha" só onde ela existe)
 export async function fetchCharIdsWithSheet(charIds) {
@@ -153,7 +155,7 @@ export function renderViewerPage1(char, sheet) {
           <span class="nm">${esc(ref.name)}${skillInfoButton(ref.key, ref.name)}</span>
           <span class="vl">${total}%</span>
           ${thirdsBox(total)}
-          <button class="sv-roll-btn" onclick="rollSkillTest(${jsArg(ref.name)}, ${Number(total) || 0})" title="Rolar teste de ${esc(ref.name)}" aria-label="Rolar teste de ${esc(ref.name)}">🎲</button>
+          <button class="sv-roll-btn" onclick="rollSkillTest(${jsArg(ref.name)}, ${Number(total) || 0})" title="Rolar teste de ${esc(ref.name)}" aria-label="Rolar teste de ${esc(ref.name)}">${diceIcon()}</button>
           ${skillInfoPanel(ref.key)}
         </div>
       `);
@@ -168,7 +170,7 @@ export function renderViewerPage1(char, sheet) {
           <span class="nm">${esc(c.name)}</span>
           <span class="vl">${Number(c.value) || 0}%</span>
           ${thirdsBox(c.value || 0)}
-          <button class="sv-roll-btn" onclick="rollSkillTest(${jsArg(c.name)}, ${Number(c.value) || 0})" title="Rolar teste de ${esc(c.name)}" aria-label="Rolar teste de ${esc(c.name)}">🎲</button>
+          <button class="sv-roll-btn" onclick="rollSkillTest(${jsArg(c.name)}, ${Number(c.value) || 0})" title="Rolar teste de ${esc(c.name)}" aria-label="Rolar teste de ${esc(c.name)}">${diceIcon()}</button>
         </div>
       `);
     });
@@ -398,21 +400,79 @@ export async function toggleSkillChecked(skillKeyValue) {
   }
 
 export function rollSkillTest(skillName, target) {
+    if (rollToastBusy) return;   // os dados ainda estão caindo: o clique espera, para nenhuma rolagem ser registrada sem aparecer
     const roll = rollD100();
     const result = skillTestOutcome(roll, target);
     showRollResult(skillName, roll, target, result.label, result.cls);
     registrarRolagem({ origem: 'pericia', titulo: skillName, meta: target, resultado: roll, texto: result.label, nivel: result.cls });
   }
 
+// O aviso do teste monta sua estrutura uma vez só; cada rolagem só troca os textos e joga os dados (um d10 de dezenas e um de unidades)
+let rollToastStage = null;
+let rollToastToken = 0; // cada rolagem tem o seu número, para uma jogada antiga não mostrar resultado por cima da nova
+let rollToastBusy = false; // true enquanto os dados do aviso estão caindo
+const NBSP = String.fromCharCode(160);
+
+function ensureRollToast(toast) {
+    if (toast.dataset.ready) return;
+    toast.dataset.ready = '1';
+    // O aviso é só visual (aria-hidden no index.html); o leitor de tela recebe o resultado uma vez só, em #roll-live, quando os dados pousam
+    toast.innerHTML = `
+      <div class="roll-toast-skill"></div>
+      <canvas class="roll-toast-stage" aria-hidden="true"></canvas>
+      <div class="roll-toast-number"></div>
+      <div class="roll-toast-result"></div>
+    `;
+    rollToastStage = createDiceStage(toast.querySelector('.roll-toast-stage'));
+  }
+
 export function showRollResult(skillName, roll, target, resultLabel, resultClass) {
     const toast = document.getElementById('roll-toast');
-    toast.className = 'roll-toast show ' + resultClass;
-    toast.innerHTML = `
-      <div class="roll-toast-skill">${esc(skillName)} <span class="roll-toast-target">(meta ${target}%)</span></div>
-      <div class="roll-toast-number" aria-label="Resultado do dado: ${roll}">${roll}</div>
-      <div class="roll-toast-result">${resultLabel}</div>
-    `;
-    toast.onclick = () => toast.classList.remove('show');
+    ensureRollToast(toast);
+    const token = ++rollToastToken;
+    const number = toast.querySelector('.roll-toast-number');
+    const result = toast.querySelector('.roll-toast-result');
+    const live = document.getElementById('roll-live');
+    toast.querySelector('.roll-toast-skill').innerHTML = `${esc(skillName)} <span class="roll-toast-target">(meta ${target}%)</span>`;
+    number.classList.remove('pop');
     clearTimeout(window._rollToastTimer);
-    window._rollToastTimer = setTimeout(() => { toast.classList.remove('show'); }, 6000);
+    if (live) live.textContent = '';
+    // Tocar no aviso fecha na hora, mesmo no meio da jogada
+    toast.onclick = () => {
+      rollToastToken += 1;
+      rollToastBusy = false;
+      rollToastStage.stop();
+      toast.classList.remove('show');
+      clearTimeout(window._rollToastTimer);
+    };
+
+    // O número vem do sorteio de verdade (rollD100); os dados só caem nele. Ele aparece quando eles pousam.
+    const reveal = () => {
+      rollToastBusy = false;
+      toast.className = 'roll-toast show ' + resultClass;
+      number.textContent = roll;
+      result.textContent = resultLabel;
+      if (live) live.textContent = `${skillName}, meta ${target}%: resultado ${roll}. ${resultLabel}.`;
+      clearTimeout(window._rollToastTimer);
+      window._rollToastTimer = setTimeout(() => { toast.classList.remove('show'); }, 6000);
+    };
+
+    const specs = specsForRoll(100, roll);
+    const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (reduced) {
+      rollToastStage.show(specs);
+      reveal();
+      return;
+    }
+    toast.className = 'roll-toast show rolling ' + resultClass;
+    // Texto de reserva, escondido pelo CSS (.rolling): guarda o espaço para o aviso não crescer quando o resultado aparece
+    number.textContent = '00';
+    result.textContent = NBSP;
+    rollToastBusy = true;
+    rollToastStage.roll(specs).then((finished) => {
+      if (!finished || token !== rollToastToken) return;
+      reveal();
+      void number.offsetWidth; // reinicia a animação do número
+      number.classList.add('pop');
+    });
   }

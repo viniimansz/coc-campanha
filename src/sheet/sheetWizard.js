@@ -12,6 +12,7 @@ import { BIRTH_MAX_YEAR, BIRTH_MIN_YEAR, normalizeBirthDate } from './birth.js';
 import { occupationBlurb } from './data/occupationBlurbs.js';
 import { skillInfoButton, skillInfoPanel } from './skillInfo.js';
 import { registrarRolagem } from '../dice/rollLog.js';
+import { diceIcon } from '../lib/icons.js';
 import { FAMILIES, allChoosableSkills, getFamily, parseKey, skillBaseValue, skillDef, skillKey, skillName } from './data/skills.js';
 
 // ============================================================
@@ -401,7 +402,7 @@ function renderRollControls() {
   const m = swState.method;
   let html = '';
   if (m === 'dados') {
-    html = `<button class="btn-small primary-small" onclick="rollAllAttributes()">🎲 Rolar tudo (na ordem do livro)</button>
+    html = `<button class="btn-small primary-small" onclick="rollAllAttributes()">${diceIcon()}Rolar tudo (na ordem do livro)</button>
             <button class="btn-small" onclick="rollPoolForChoice()">Rolar para escolher onde colocar</button>`;
   } else if (m === 'rapido') {
     html = `<button class="btn-small primary-small" onclick="loadQuickValues()">Carregar os valores prontos</button>`;
@@ -587,7 +588,7 @@ function renderAgePanel(info) {
     const done = swState.adj.eduChecks.length >= band.eduChecks;
     const steps = info.eduSteps;
     lines.push(`<div class="sw-age-line"><div>Melhorias de Educação: <strong>${band.eduChecks}</strong> ${band.eduChecks === 1 ? 'teste' : 'testes'} (1d100: se passar da EDU atual, ganha 1d10 de EDU, máximo 99).</div>
-      <div class="sw-edu-actions"><button class="btn-small ${done ? '' : 'primary-small'}" onclick="rollEduChecks()" ${swState.base.educacao === null ? 'disabled' : ''}>🎲 ${done ? 'Rolar de novo' : 'Rolar melhorias de EDU'}</button>
+      <div class="sw-edu-actions"><button class="btn-small ${done ? '' : 'primary-small'}" onclick="rollEduChecks()" ${swState.base.educacao === null ? 'disabled' : ''}>${diceIcon()}${done ? 'Rolar de novo' : 'Rolar melhorias de EDU'}</button>
       ${swState.base.educacao === null ? '<span class="sw-hint">Defina a Educação primeiro.</span>' : ''}</div>
       ${steps.length ? `<ul class="sw-edu-steps">${steps.map((st) => `<li>d100 = <strong>${st.roll}</strong> contra EDU ${st.eduBefore}: ${st.success ? `passou, +${st.gain} (1d10 = ${st.d10})` : 'não passou, sem ganho'}</li>`).join('')}</ul>` : ''}</div>`);
   }
@@ -626,7 +627,7 @@ function renderLuckPanel() {
   el.innerHTML = `<div class="sw-panel-box">
     <div class="sw-box-title">Sorte</div>
     <div class="sw-luck-row">
-      <button class="btn-small primary-small" onclick="rollLuck()">🎲 ${swState.sorte === null ? 'Rolar Sorte' : 'Rolar de novo'} (3d6×5${twice ? ', duas vezes' : ''})</button>
+      <button class="btn-small primary-small" onclick="rollLuck()">${diceIcon()}${swState.sorte === null ? 'Rolar Sorte' : 'Rolar de novo'} (3d6×5${twice ? ', duas vezes' : ''})</button>
       <label class="sw-luck-field">Sorte <input type="number" min="0" max="99" inputmode="numeric" id="sw-luck-input" value="${swState.sorte ?? ''}" onchange="setLuckManual(this.value)" /></label>
     </div>
     ${rolls.length > 1 ? `<p class="sw-hint">Rolagens: ${rolls.join(' e ')} — vale a maior.</p>` : ''}
