@@ -45,7 +45,10 @@ export async function loadGuardianPanel() {
       html += `
         <div class="guardian-section-title guardian-section-row">
           <span>${esc(camp.name)} <span class="guardian-count">(${campChars.length} investigador${campChars.length === 1 ? '' : 'es'})</span></span>
-          <button class="btn-small" onclick="openEditCampaignModal(${jsArg(camp.id)})">Editar campanha</button>
+          <span class="guardian-section-actions">
+            <button class="btn-small" onclick="openEditCampaignModal(${jsArg(camp.id)})">Editar campanha</button>
+            <button class="btn-small btn-danger" onclick="deleteCampaign(${jsArg(camp.id)})" aria-label="Excluir a campanha ${esc(camp.name)}">Excluir campanha</button>
+          </span>
         </div>
         <div class="guardian-grid">
       `;
