@@ -18,10 +18,11 @@ import * as Players from './players/players.js';
 import * as Profile from './profile/profile.js';
 import * as Notes from './notes/notes.js';
 import * as DiceTray from './dice/diceTray.js';
+import * as PhotoCrop from './lib/photoCrop.js';
 import { installLazy } from './lib/lazy.js';
 
 const modules = [
-  Utils, UX, App, Auth, Nav, Campaigns, Characters, Players, Profile, Notes, DiceTray,
+  Utils, UX, App, Auth, Nav, Campaigns, Characters, Players, Profile, Notes, DiceTray, PhotoCrop,
 ];
 
 for (const mod of modules) {

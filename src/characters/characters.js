@@ -3,8 +3,13 @@ import { store } from '../lib/store.js';
 import { MAX_CHARACTERS } from '../lib/supabaseClient.js';
 import { showToast, esc, safeUrl, jsArg, friendlyError, emptyState, checkFile, safeFileExt } from '../lib/utils.js';
 import { confirmDialog, runBusy, setFieldError, clearFieldError, registerDirtyCheck } from '../lib/ux.js';
+import { cropPhoto } from '../lib/photoCrop.js';
 
-let avatarFile = null;
+let avatarFile = null;       // a foto já ajustada (JPEG), esperando ser enviada ao salvar
+let avatarOriginal = null;   // o arquivo que a pessoa escolheu, antes do ajuste: permite ajustar de novo sem escolher outra vez
+
+// A foto passa pelo ajuste (lib/photoCrop.js) e sai pequena (até 640 px de largura), então aceitamos arquivos grandes de câmera
+const AVATAR_MAX_MB = 20;
 
 let fichaFile = null;
 
@@ -72,9 +77,25 @@ export function renderCharList() {
     grid.innerHTML = html;
   }
 
+// A caixa da foto no editor: a foto (ou o espaço para adicionar uma), o campo de arquivo escondido e, havendo foto, o botão de ajustar.
+// `src` já vem seguro (safeUrl) ou como data: da foto recém-ajustada.
+function avatarBoxHtml(src, alt) {
+    const photo = src
+      ? `<img src="${src}" class="char-avatar" alt="${alt}" role="button" tabindex="0" onclick="document.getElementById('avatar-input').click()" />`
+      : `<div class="char-avatar-placeholder" role="button" tabindex="0" onclick="document.getElementById('avatar-input').click()">
+        <span class="icon" aria-hidden="true">🖼</span><span>Clique para<br>adicionar foto</span>
+      </div>`;
+    return `
+      ${photo}
+      <input type="file" id="avatar-input" accept="image/*" class="hidden" onchange="handleAvatarChange(event)" />
+      ${src ? '<button type="button" class="btn-small char-avatar-adjust" onclick="adjustCharPhoto()">Ajustar foto</button>' : ''}
+    `;
+  }
+
 export function openCharEditor(id) {
     store.editingCharId = id;
     avatarFile = null;
+    avatarOriginal = null;
     fichaFile = null;
     currentFichaUrl = null;
 
@@ -87,12 +108,7 @@ export function openCharEditor(id) {
       el.value = '';
       clearFieldError(el);
     });
-    document.getElementById('avatar-container').innerHTML = `
-      <div class="char-avatar-placeholder" role="button" tabindex="0" onclick="document.getElementById('avatar-input').click()">
-        <span class="icon" aria-hidden="true">🖼</span><span>Clique para<br>adicionar foto</span>
-      </div>
-      <input type="file" id="avatar-input" accept="image/*" class="hidden" onchange="handleAvatarChange(event)" />
-    `;
+    document.getElementById('avatar-container').innerHTML = avatarBoxHtml('', '');
     document.getElementById('ficha-upload-area').classList.remove('hidden');
     document.getElementById('ficha-uploaded').classList.add('hidden');
     document.getElementById('btn-delete-char').classList.add('hidden');
@@ -117,10 +133,7 @@ export function openCharEditor(id) {
         populateCharCampaignSelect(c.campaign_id);
 
         if (c.avatar_url) {
-          document.getElementById('avatar-container').innerHTML = `
-            <img src="${esc(safeUrl(c.avatar_url))}" class="char-avatar" alt="Foto do investigador. Clique para trocar" role="button" tabindex="0" onclick="document.getElementById('avatar-input').click()" />
-            <input type="file" id="avatar-input" accept="image/*" class="hidden" onchange="handleAvatarChange(event)" />
-          `;
+          document.getElementById('avatar-container').innerHTML = avatarBoxHtml(esc(safeUrl(c.avatar_url)), 'Foto do investigador. Clique para trocar');
         }
         if (c.ficha_url) {
           currentFichaUrl = c.ficha_url;
@@ -180,21 +193,44 @@ export async function requestCloseCharEditor() {
     closeCharEditor();
   }
 
-export function handleAvatarChange(event) {
-    const file = event.target.files[0];
+// Escolheu um arquivo: abre o ajuste (arrastar e aumentar/diminuir até a foto encaixar) antes de guardar a foto
+export async function handleAvatarChange(event) {
+    const input = event.target;
+    const file = input.files[0];
     if (!file) return;
-    const problem = checkFile(file, { kind: 'image', maxMB: 5 });
-    if (problem) { event.target.value = ''; showToast(problem, 'error'); return; }
-    avatarFile = file;
+    // O ouvinte do editor marca "alterado" a cada change, até quando a pessoa cancela o ajuste: guarda o estado de antes para devolver
+    const wasDirty = charDirty;
+    const problem = checkFile(file, { kind: 'image', maxMB: AVATAR_MAX_MB });
+    if (problem) { input.value = ''; showToast(problem, 'error'); charDirty = wasDirty; return; }
+    const adjusted = await cropPhoto(file);
+    input.value = '';   // deixa escolher o mesmo arquivo de novo depois de cancelar
+    if (!adjusted) { charDirty = wasDirty; return; }   // cancelou (ou a foto não abriu): fica a foto que já estava
+    avatarOriginal = file;
+    applyAdjustedAvatar(adjusted);
+  }
+
+// Guarda a foto ajustada (vai para o Storage ao salvar) e mostra como ficou
+function applyAdjustedAvatar(adjusted) {
+    avatarFile = adjusted;
     charDirty = true;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      document.getElementById('avatar-container').innerHTML = `
-        <img src="${ev.target.result}" class="char-avatar" alt="Foto escolhida. Clique para trocar" role="button" tabindex="0" onclick="document.getElementById('avatar-input').click()" />
-        <input type="file" id="avatar-input" accept="image/*" class="hidden" onchange="handleAvatarChange(event)" />
-      `;
+      document.getElementById('avatar-container').innerHTML = avatarBoxHtml(ev.target.result, 'Foto escolhida. Clique para trocar');
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(adjusted);
+  }
+
+// Botão "Ajustar foto": reabre o ajuste. Na foto que acabou de ser escolhida, parte do arquivo original (dá para diminuir e
+// reenquadrar à vontade); na foto já salva, parte da própria foto salva (só dá para aproximar e mover o que já está nela).
+export async function adjustCharPhoto() {
+    let source = avatarOriginal;
+    if (!source) {
+      const img = document.querySelector('#avatar-container .char-avatar');
+      source = img && img.getAttribute('src');
+    }
+    if (!source) return;
+    const adjusted = await cropPhoto(source);
+    if (adjusted) applyAdjustedAvatar(adjusted);
   }
 
 export function handleFichaChange(event) {

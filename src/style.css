@@ -2674,7 +2674,30 @@ select:focus-visible, summary:focus-visible, [tabindex]:focus-visible, [onclick]
 .modal-actions { flex-wrap: wrap; }
 #help-modal, #ux-confirm { z-index: 500; }
 /* Janelas que abrem por cima da ficha aberta (250) e do assistente de ficha (260), mas abaixo dos avisos (toast) */
-#download-modal, #add-companion-modal, #char-basics-modal { z-index: 280; }
+#download-modal, #add-companion-modal, #char-basics-modal, #photo-crop-modal { z-index: 280; }
+
+/* Ajuste da foto do investigador (src/lib/photoCrop.js): a moldura tem a proporção de .char-avatar (116 x 148) */
+.photo-crop-modal-box { max-width: 420px; }
+.photo-crop-frame {
+  aspect-ratio: 116 / 148;
+  width: max(160px, min(280px, 100%, calc((100vh - 450px) * 116 / 148)));
+  width: max(160px, min(280px, 100%, calc((100dvh - 450px) * 116 / 148)));
+  margin: 0 auto 1rem;
+  border: 1px solid var(--border-bronze);
+  border-radius: 10px;
+  background: #0c1519;
+  overflow: hidden;
+}
+.photo-crop-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; outline-offset: -3px; }
+.photo-crop-canvas.dragging { cursor: grabbing; }
+.photo-crop-canvas:focus-visible { outline: 2px solid var(--focus); }
+.photo-crop-zoom { display: flex; align-items: center; gap: 0.6rem; max-width: 280px; margin: 0 auto 1.25rem; }
+.photo-crop-range { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--teal); cursor: pointer; }
+.photo-crop-step { width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 1.25rem; line-height: 1; }
+/* Botão "Ajustar foto" embaixo da foto, no editor do investigador */
+#avatar-container { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; flex-shrink: 0; }
+.char-avatar-adjust { min-height: 40px; }
+@media (max-width: 720px) { #avatar-container { align-items: center; } }
 /* Dados do investigador de outro jogador (Guardião): texto de apoio e campos alinhados à esquerda também no celular */
 .modal-hint { margin: 0 0 1rem; font-size: 0.9375rem; line-height: 1.5; color: var(--text-secondary); }
 #char-basics-modal .char-fields { margin-bottom: 1.25rem; }

@@ -881,6 +881,27 @@
   </div>
 </div>
 
+<!-- MODAL: AJUSTAR A FOTO DO INVESTIGADOR (arrastar e aumentar/diminuir; src/lib/photoCrop.js) -->
+<div class="modal-overlay" id="photo-crop-modal">
+  <div class="modal photo-crop-modal-box" role="dialog" aria-modal="true" aria-labelledby="photo-crop-title">
+    <button class="modal-close" onclick="cancelPhotoCrop()" aria-label="Fechar sem alterar a foto">✕</button>
+    <h2 class="modal-title" id="photo-crop-title">Ajustar a foto</h2>
+    <p class="modal-hint">Arraste a foto para posicioná-la e use o controle (ou a roda do mouse) para aumentar ou diminuir. A moldura é o espaço que a foto ocupa na ficha.</p>
+    <div class="photo-crop-frame">
+      <canvas id="photo-crop-canvas" class="photo-crop-canvas" tabindex="0" role="img" aria-label="Foto na moldura. Use as setas do teclado para mover e + e − para aumentar ou diminuir."></canvas>
+    </div>
+    <div class="photo-crop-zoom">
+      <button type="button" class="btn-small photo-crop-step" id="photo-crop-minus" aria-label="Diminuir a foto">−</button>
+      <input type="range" id="photo-crop-range" class="photo-crop-range" min="1" max="4" step="0.01" value="1" aria-label="Tamanho da foto" />
+      <button type="button" class="btn-small photo-crop-step" id="photo-crop-plus" aria-label="Aumentar a foto">+</button>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-small" id="photo-crop-cancel">Cancelar</button>
+      <button type="button" class="btn-small primary-small" id="photo-crop-ok">Usar esta foto</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: AJUDA E ATALHOS (também abre na tela de login) -->
 <div class="modal-overlay" id="help-modal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
