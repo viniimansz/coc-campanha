@@ -124,6 +124,7 @@ const OVERLAYS = {
   'add-companion-modal': () => window.closeAddCompanionModal && window.closeAddCompanionModal(),
   'edit-campaign-modal': () => window.closeEditCampaignModal && window.closeEditCampaignModal(),
   'char-basics-modal':   () => window.closeCharBasicsModal && window.closeCharBasicsModal(),
+  'photo-crop-modal':    () => window.cancelPhotoCrop && window.cancelPhotoCrop(),
   'player-modal':        () => window.closeModal && window.closeModal(),
 };
 
