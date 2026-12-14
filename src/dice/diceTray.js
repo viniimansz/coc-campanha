@@ -5,6 +5,7 @@
 import { DICE_SIDES, rollDice } from '../lib/dice.js';
 import { createDiceStage, specsForRoll, MAX_DICE_SHOWN } from './dice3d.js';
 import { registrarRolagem } from './rollLog.js';
+import { diceAnimationOn, setDiceAnimation } from '../lib/diceMotion.js';
 
 const LIMITS = { count: [1, 20], bonus: [-99, 99] };
 const HISTORY_MAX = 8;
@@ -17,7 +18,6 @@ let pendingFinish = null; // mostra o total da rolagem em andamento; null quando
 const $ = (id) => document.getElementById(id);
 const sign = (n) => (n < 0 ? '−' : '+'); // sinal de menos de verdade, não hífen
 const formulaText = (count, sides, bonus) => `${count}d${sides}${bonus ? ` ${sign(bonus)} ${Math.abs(bonus)}` : ''}`;
-const prefersReducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 // ---------- Campos (quantidade e bônus) ----------
 
@@ -123,7 +123,8 @@ function showResult(r) {
     announce(r);
   };
 
-  if (prefersReducedMotion()) {
+  // "Animar os dados" desligado pela própria pessoa (lib/diceMotion.js): os dados aparecem parados, já com o resultado
+  if (!diceAnimationOn()) {
     pendingFinish = null;
     total.classList.remove('pop');
     stage.show(specs, { extra });
@@ -229,6 +230,12 @@ export function initDiceTray() {
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); setField(name, input.value); input.value = state[name]; } });
     setField(name, state[name]);
   });
+
+  const anim = $('dice-anim');
+  if (anim) {
+    anim.checked = diceAnimationOn();
+    anim.addEventListener('change', () => setDiceAnimation(anim.checked));
+  }
 
   $('dice-clear').addEventListener('click', () => { state.history = []; renderHistory(); });
   $('dice-close').addEventListener('click', () => closeDiceTray());
