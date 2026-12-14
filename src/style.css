@@ -2674,7 +2674,12 @@ select:focus-visible, summary:focus-visible, [tabindex]:focus-visible, [onclick]
 .modal-actions { flex-wrap: wrap; }
 #help-modal, #ux-confirm { z-index: 500; }
 /* Janelas que abrem por cima da ficha aberta (250) e do assistente de ficha (260), mas abaixo dos avisos (toast) */
-#download-modal, #add-companion-modal, #char-basics-modal, #photo-crop-modal { z-index: 280; }
+#download-modal, #add-companion-modal, #char-basics-modal, #photo-crop-modal, #edit-note-modal { z-index: 280; }
+
+/* Editar nota de sessão: janela larga; o texto usa a altura que sobra, para os botões ficarem à vista sem rolar */
+.edit-note-modal-box { max-width: 680px; }
+#edit-note-content { height: clamp(120px, calc(90vh - 424px), 420px); line-height: 1.7; }
+@media (max-width: 600px) { #edit-note-content { height: clamp(120px, calc(90vh - 490px), 420px); } }
 
 /* Ajuste da foto do investigador (src/lib/photoCrop.js): a moldura tem a proporção de .char-avatar (116 x 148) */
 .photo-crop-modal-box { max-width: 420px; }
@@ -3348,7 +3353,10 @@ body:has(.tut-checklist.show) main { padding-bottom: 5.5rem; }
   -moz-appearance: textfield; appearance: textfield;
 }
 .dice-stepper input::-webkit-outer-spin-button, .dice-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.dice-hint { margin: 0.6rem 0 0.75rem; font-size: 0.875rem; line-height: 1.4; color: var(--text-muted); }
+.dice-hint { margin: 0.6rem 0 0.25rem; font-size: 0.875rem; line-height: 1.4; color: var(--text-muted); }
+/* "Animar os dados ao rolar": liga e desliga a animação dos dados (lib/diceMotion.js); ligada por padrão */
+.dice-anim-toggle { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; margin-bottom: 0.25rem; font-size: 0.9375rem; color: var(--text-secondary); cursor: pointer; }
+.dice-anim-toggle input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--teal); cursor: pointer; }
 
 .dice-faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
 .dice-face {
