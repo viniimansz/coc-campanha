@@ -532,6 +532,35 @@
   </div>
 </div>
 
+<!-- MODAL: EDITAR NOTA DE SESSÃO (só o Guardião; src/notes/notes.js) -->
+<div class="modal-overlay" id="edit-note-modal">
+  <div class="modal edit-note-modal-box" role="dialog" aria-modal="true" aria-labelledby="edit-note-heading">
+    <button class="modal-close" onclick="closeEditNoteModal()" aria-label="Fechar">✕</button>
+    <h2 class="modal-title" id="edit-note-heading">Editar nota</h2>
+
+    <form onsubmit="saveNoteEdit(); return false;" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="edit-note-session">Sessão</label>
+        <input class="form-input" type="text" id="edit-note-session" placeholder="Sessão (ex.: Sessão 3 — A mansão)" maxlength="120" autocomplete="off" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="edit-note-title">Título</label>
+        <input class="form-input" type="text" id="edit-note-title" maxlength="160" autocomplete="off" aria-describedby="edit-note-error" oninput="clearFieldError(this)" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="edit-note-content">Texto</label>
+        <textarea class="form-input" id="edit-note-content" aria-describedby="edit-note-error" oninput="clearFieldError(this)"></textarea>
+        <p class="field-error" id="edit-note-error"></p>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-small" onclick="closeEditNoteModal()">Cancelar</button>
+        <button type="submit" class="btn-small primary-small" id="edit-note-save-btn" title="Atalho: Ctrl+Enter">Salvar alterações</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- MODAL: EDITAR CAMPANHA -->
 <div class="modal-overlay" id="edit-campaign-modal">
   <div class="modal" style="max-width:520px" role="dialog" aria-modal="true" aria-labelledby="edit-campaign-title">
@@ -929,7 +958,7 @@
         <dt><kbd>g</kbd> depois <kbd>c</kbd></dt><dd>Ir para Campanhas</dd>
         <dt><kbd>g</kbd> depois <kbd>j</kbd></dt><dd>Ir para Jogadores</dd>
         <dt><kbd>g</kbd> depois <kbd>p</kbd></dt><dd>Ir para o seu Perfil</dd>
-        <dt><kbd>Ctrl</kbd> + <kbd>S</kbd></dt><dd>Salvar o investigador ou o perfil que está aberto</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>S</kbd></dt><dd>Salvar o investigador, o perfil ou a edição de nota que está aberta</dd>
         <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Voltar ou avançar entre as etapas da ficha</dd>
         <dt><kbd>Enter</kbd></dt><dd>Enviar o formulário (entrar, criar conta)</dd>
       </dl>
@@ -990,6 +1019,7 @@
       </div>
     </div>
     <p class="dice-hint">De 1 a 20 dados. O bônus (de −99 a +99) é somado ao total. Toque no dado para rolar. As rolagens ficam registradas para o Guardião.</p>
+    <label class="dice-anim-toggle" for="dice-anim"><input type="checkbox" id="dice-anim" checked /><span>Animar os dados ao rolar</span></label>
     <div class="dice-faces" id="dice-faces" role="group" aria-label="Escolha o dado para rolar"></div>
     <div class="dice-result" id="dice-result">
       <canvas class="dice-stage" id="dice-stage" aria-hidden="true"></canvas>
