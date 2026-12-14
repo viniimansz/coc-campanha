@@ -12,6 +12,7 @@ import { formatBirthDate } from './birth.js';
 import { registrarRolagem } from '../dice/rollLog.js';
 import { createDiceStage, specsForRoll } from '../dice/dice3d.js';
 import { diceIcon } from '../lib/icons.js';
+import { diceAnimationOn } from '../lib/diceMotion.js';
 
 // Abre a ficha de qualquer investigador. Os investigadores de quem está logado abrem como sempre;
 // o Guardião também abre os dos jogadores (as regras do banco já deixam todo mundo logado ler as fichas).
@@ -522,8 +523,7 @@ export function showRollResult(skillName, roll, target, resultLabel, resultClass
     };
 
     const specs = specsForRoll(100, roll);
-    const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (reduced) {
+    if (!diceAnimationOn()) {   // a pessoa desligou "Animar os dados" no rolador (lib/diceMotion.js)
       rollToastStage.show(specs);
       reveal();
       return;

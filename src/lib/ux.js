@@ -123,6 +123,7 @@ const OVERLAYS = {
   'download-modal':      () => window.closeDownloadModal && window.closeDownloadModal(),
   'add-companion-modal': () => window.closeAddCompanionModal && window.closeAddCompanionModal(),
   'edit-campaign-modal': () => window.closeEditCampaignModal && window.closeEditCampaignModal(),
+  'edit-note-modal':     () => window.closeEditNoteModal && window.closeEditNoteModal(),
   'char-basics-modal':   () => window.closeCharBasicsModal && window.closeCharBasicsModal(),
   'photo-crop-modal':    () => window.cancelPhotoCrop && window.cancelPhotoCrop(),
   'player-modal':        () => window.closeModal && window.closeModal(),
@@ -214,6 +215,7 @@ function saveCurrent() {
     window.showToast && window.showToast('Para gravar a ficha, vá até a última etapa e clique em “Finalizar ficha”.', 'info');
     return true;
   }
+  if (top && top.id === 'edit-note-modal' && typeof window.saveNoteEdit === 'function') { window.saveNoteEdit(); return true; }
   if (top) return false;
   if ($('#char-editor.open') && $('#page-character.active') && typeof window.saveCharacter === 'function') { window.saveCharacter(); return true; }
   const prof = document.getElementById('profile-edit-card');
@@ -258,6 +260,9 @@ function onKeydown(e) {
   if (mod && key.toLowerCase() === 's') { if (appVisible() && saveCurrent()) e.preventDefault(); return; }
   if (mod && key === 'Enter' && e.target.closest && e.target.closest('#notes-guardian-form')) {
     e.preventDefault(); window.saveNote && window.saveNote(); return;
+  }
+  if (mod && key === 'Enter' && e.target.closest && e.target.closest('#edit-note-modal')) {
+    e.preventDefault(); window.saveNoteEdit && window.saveNoteEdit(); return;
   }
   if (mod || e.altKey) return;
 
